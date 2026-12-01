@@ -82,6 +82,12 @@ main{min-width:0;padding-block:28px 60px;padding-left:max(16px,env(safe-area-ins
 .tag.nist{background:transparent;border:1px solid var(--line)}
 
 /* maturity bar */
+.opt.picked{border-color:var(--l3);background:color-mix(in srgb, var(--l3) 10%, transparent)}
+.confrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.explain .defn{margin:0 0 6px}
+.explain p{margin:0 0 6px}
+.sec{scroll-margin-top:20px}
+.sec.flash{outline:2px solid var(--l3);outline-offset:6px;border-radius:4px;transition:outline-color 1s}
 .lv{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:120px;position:relative}
 .lv i{height:10px;border-radius:2px;background:var(--sunk)}
 .lv i.f1{background:var(--l1)} .lv i.f2{background:var(--l2)} .lv i.f3{background:var(--l3)} .lv i.f4{background:var(--l4)}
@@ -330,12 +336,12 @@ DOMAINS.push({
     4: ["I can advise on which adaptation approach fits a business use case and why.", "I can explain AI capabilities and limits to executives without hype or fear."]
   },
   quiz: [
-    { q: "A model scores loan applicants using 40 structured fields from the application. Which family of AI is this most likely?", opts: ["Generative AI", "Predictive machine learning", "Agentic AI", "Robotic process automation"], a: 1, why: "Scoring from structured fields is classic predictive ML. It would normally fall under model risk management rather than generative AI controls." },
-    { q: "Why do LLMs produce confident but wrong answers?", opts: ["They are trained on bad data only", "They generate statistically plausible text rather than retrieving verified facts", "They are deliberately programmed to guess", "They only fail when the internet is down"], a: 1, why: "LLMs predict plausible continuations. Without grounding in supplied sources, plausibility and truth can diverge." },
-    { q: "A team wants an assistant that knows internal policies, which are updated weekly. What is the best first approach?", opts: ["Fine-tune a model every week", "Retrieval-augmented generation over the policy repository", "Train a model from scratch", "Paste all policies into every prompt manually"], a: 1, why: "RAG retrieves the current policy text at question time, so updates take effect without retraining." },
-    { q: "What does non-determinism mean for testing an LLM feature?", opts: ["One successful test run proves it works", "It cannot be tested at all", "You need a representative set of test cases, scored repeatedly, against a threshold", "Only manual testing is valid"], a: 2, why: "Because outputs vary, quality is a statistical property measured over an evaluation set, not a single pass/fail run." },
-    { q: "Which statement is correct?", opts: ["Every model is an LLM", "Every LLM is a model, but not every model is an LLM", "LLMs and models are unrelated categories", "Only applications such as ChatGPT count as models"], a: 1, why: "An LLM is one type of model, trained on language. A fraud-scoring model is a model but not an LLM." },
-    { q: "A vendor says \"our product uses ChatGPT\". What is the most precise follow-up?", opts: ["None needed; ChatGPT is well known", "Ask which provider, model family and specific model version the product calls, through which service, and under what data terms", "Ask whether it is generative", "Ask for a product demo"], a: 1, why: "ChatGPT is OpenAI's application. A vendor product normally calls OpenAI models through an API or a cloud service, with different data terms. Pin down provider, model and version." }
+    { q: "A model scores loan applicants using 40 structured fields from the application. Which family of AI is this most likely?", opts: ["Generative AI", "Predictive machine learning", "Agentic AI", "Robotic process automation"], a: 1, term: "Predictive machine learning", def: "AI that learns patterns from historical, structured data to score, classify or forecast, such as a credit score or a fraud flag.", sec: 0, why: "Scoring from structured fields is classic predictive ML. It would normally fall under model risk management rather than generative AI controls." },
+    { q: "Why do LLMs produce confident but wrong answers?", opts: ["They are trained on bad data only", "They generate statistically plausible text rather than retrieving verified facts", "They are deliberately programmed to guess", "They only fail when the internet is down"], a: 1, term: "Hallucination", def: "Fluent, confident output that is false or unsupported by sources.", sec: 1, card: "Hallucination", why: "LLMs predict plausible continuations. Without grounding in supplied sources, plausibility and truth can diverge." },
+    { q: "A team wants an assistant that knows internal policies, which are updated weekly. What is the best first approach?", opts: ["Fine-tune a model every week", "Retrieval-augmented generation over the policy repository", "Train a model from scratch", "Paste all policies into every prompt manually"], a: 1, term: "Retrieval-augmented generation (RAG)", def: "Fetching relevant documents at question time and giving them to the model, so it answers from current sources instead of memory.", sec: 4, why: "RAG retrieves the current policy text at question time, so updates take effect without retraining." },
+    { q: "What does non-determinism mean for testing an LLM feature?", opts: ["One successful test run proves it works", "It cannot be tested at all", "You need a representative set of test cases, scored repeatedly, against a threshold", "Only manual testing is valid"], a: 2, term: "Non-deterministic", def: "The same input can produce a different output each time you run it.", sec: 1, card: "Non-deterministic", why: "Because outputs vary, quality is a statistical property measured over an evaluation set, not a single pass/fail run." },
+    { q: "Which statement is correct?", opts: ["Every model is an LLM", "Every LLM is a model, but not every model is an LLM", "LLMs and models are unrelated categories", "Only applications such as ChatGPT count as models"], a: 1, term: "Model vs. LLM", def: "A model is any trained system that turns inputs into outputs. An LLM is one kind of model, trained on language.", sec: 3, card: "Model vs. LLM", why: "An LLM is one type of model, trained on language. A fraud-scoring model is a model but not an LLM." },
+    { q: "A vendor says \"our product uses ChatGPT\". What is the most precise follow-up?", opts: ["None needed; ChatGPT is well known", "Ask which provider, model family and specific model version the product calls, through which service, and under what data terms", "Ask whether it is generative", "Ask for a product demo"], a: 1, term: "AI application", def: "The product people use, built on one or more models, such as ChatGPT, Claude.ai or Copilot.", sec: 3, card: "AI application", why: "ChatGPT is OpenAI's application. A vendor product normally calls OpenAI models through an API or a cloud service, with different data terms. Pin down provider, model and version." }
   ],
   scenarios: [
     { title: "Faster credit decisions", setup: "A business leader says: \"We'll use ChatGPT to make our small-business credit decisions faster. The team already pastes applications in and it gives a recommendation.\"", ask: "What do you clarify and flag before this goes any further?", points: [
@@ -365,7 +371,8 @@ DOMAINS.push({
     { t: "AI provider", d: "The company that builds and serves models, such as OpenAI, Anthropic or Google." },
     { t: "Model family", d: "A line of related models sharing a name, such as GPT, Claude or Gemini." },
     { t: "AI application", d: "The product people use, built on one or more models, such as ChatGPT, Claude.ai or Copilot." },
-    { t: "Model vs. LLM", d: "Every LLM is a model; not every model is an LLM. A fraud-scoring model is a model but not an LLM." }
+    { t: "Model vs. LLM", d: "Every LLM is a model; not every model is an LLM. A fraud-scoring model is a model but not an LLM." },
+    { t: "Non-deterministic", d: "The same input can produce a different output each time. Quality has to be measured over many test cases, not proven by one run." }
   ],
   refs: [
     { t: "NIST AI 600-1: Generative AI Profile", u: "https://www.nist.gov/itl/ai-risk-management-framework" }
@@ -1897,7 +1904,7 @@ function viewGuide() {
   <div class="tbl"><table><thead><tr><th>Tab</th><th>What to do</th><th>Time</th></tr></thead><tbody>
   <tr><td><b>Learn</b></td><td>Read the primer and the "questions fluent people ask". These questions are the ones to use in real meetings.</td><td>20–40 min</td></tr>
   <tr><td><b>Can-do</b></td><td>Check each statement you could genuinely demonstrate. Your level is the highest level where <i>every</i> statement is checked. Start with L1 and L2; leave L3 until you've done the practice.</td><td>5 min</td></tr>
-  <tr><td><b>Quiz</b></td><td>Four or five questions. Click one answer per question; you'll see the explanation immediately. Retake any time; your best score is kept.</td><td>5 min</td></tr>
+  <tr><td><b>Quiz</b></td><td>Pick an answer, then say how sure you are to lock it in. The explanation starts with a plain definition of the key term. If you miss one, say whether you didn't know the term (it goes into today's flashcards) or chose wrong (you get a link to the right primer section). Retake any time; your best score is kept.</td><td>5 min</td></tr>
   <tr><td><b>Practice</b></td><td><b>Explain it back</b>: write a concept in your own words and get it graded. <b>Scenario drill</b>: answer a realistic situation, then get feedback or reveal the key points. <b>Decode the pitch</b>: translate a vendor claim.</td><td>20–30 min</td></tr>
   <tr><td><b>Terms</b></td><td>The key vocabulary. These go into your flashcard deck automatically.</td><td>5 min</td></tr>
   </tbody></table></div>
@@ -2121,6 +2128,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const D = Object.fromEntries(DOMAINS.map(d => [d.id, d]));
 const CARDS = DOMAINS.flatMap(d => d.terms.map((t, i) => ({ key: d.id + ":" + i, dom: d.id, t: t.t, d: t.d })));
+// Cards added when a learner says "I didn't know the term" and the term has no card yet.
+function syncQuizCards() {
+  for (let i = CARDS.length - 1; i >= 0; i--) if (CARDS[i].key.startsWith("qterm:")) CARDS.splice(i, 1);
+  for (const c of (S.qcards || [])) CARDS.push(c);
+}
 const BOX_DAYS = [0, 1, 2, 4, 8, 16, 32];
 const LEARNER = "a Scrum Master on an AI & Robotics team inside Cybersecurity at a large US enterprise, who aspires to lead AI transformation and enablement and is exploring an Audit/Risk GRC product-owner role (LogicGate implementation, scoping AI exposure across the application portfolio)";
 
@@ -2129,7 +2141,7 @@ function addDays(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.ge
 
 // ---------- State ----------
 function defaultState() {
-  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [],
+  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [], qcards: [],
     applied: { weeks: {}, gates: {}, stake: {}, findings: APPLIED.findingsSeed.map(f => ({ ...f })), exposure: {} },
     lens: "all", updated: 0 };
 }
@@ -2143,6 +2155,7 @@ let S = defaultState();
 const KEY_STATE = "aift-state-v2", KEY_CASES = "aift-cases-v2", DOC_STATE = "trainer-v2", DOC_CASES = "casebook-v2";
 const V1 = { localState: "aift-state", localCases: "aift-cases", docState: "trainer", docCases: "casebook" };
 try { const r = localStorage.getItem(KEY_STATE); if (r) S = hydrate(JSON.parse(r)); } catch (e) {}
+syncQuizCards();
 
 const store = { ref: null, saving: false, pending: false, timer: null, mode: "local" };
 const CAPS = { db: null, uid: null };
@@ -2193,18 +2206,60 @@ async function initCaps() {
       }
     }
   } catch (e) { /* stay local */ }
-  render();
+  syncQuizCards(); render();
 }
 
 // ---------- Answer log (schema v2) ----------
 // One record per quiz answer. conf and miss are filled in by the feedback engine (phase 2).
 const quizAttempt = {};
 const ANSWER_CAP = 3000;
-function logAnswer(dom, qi, choice, ok) {
+function logAnswer(dom, qi, choice, ok, conf) {
   const q = D[dom].quiz[qi];
   if (!quizAttempt[dom]) quizAttempt[dom] = dom + "-" + Date.now().toString(36);
-  S.answers.push({ item: q.id || `${dom}:q${qi}`, dom, lv: q.lv || null, choice, ok, conf: null, miss: null, at: new Date().toISOString(), att: quizAttempt[dom] });
+  S.answers.push({ item: q.id || `${dom}:q${qi}`, dom, lv: q.lv || null, choice, ok, conf: conf || null, miss: null, at: new Date().toISOString(), att: quizAttempt[dom] });
   if (S.answers.length > ANSWER_CAP) S.answers = S.answers.slice(-ANSWER_CAP);
+  save();
+}
+
+// ---------- Quiz feedback (phase 2) ----------
+const quizPend = {}, quizConf = {}, quizMiss = {};
+const CONF = [["sure", "Sure"], ["think", "Think so"], ["guess", "Guessing"]];
+const CONF_LABEL = { sure: "you were sure", think: "you thought so", guess: "you were guessing" };
+function findCard(dom, t) { return t ? (CARDS.find(c => c.dom === dom && c.t === t) || CARDS.find(c => c.t === t)) : null; }
+function quizFeedback(d, q, i, s, cf, ms) {
+  const ok = s === q.a;
+  let h = `<div class="explain">`;
+  if (q.term) h += `<p class="defn"><b>${esc(q.term)}</b>: ${esc(q.def)}</p>`;
+  h += `<p>${ok ? (cf === "guess" ? "Correct, but you were guessing. " : "Correct. ") : (cf === "sure" ? "Not quite, and you were sure, so this is worth a closer look. " : "Not quite. ")}${esc(q.why)}</p>`;
+  const review = q.sec != null && d.primer[q.sec] ? `<button class="btn sm" data-act="qreview" data-d="${d.id}" data-sec="${q.sec}">Review: ${esc(d.primer[q.sec].h)}</button>` : "";
+  if (!ok && !ms) {
+    h += `<div class="confrow"><span class="muted">Why did you miss it?</span><button class="btn sm" data-act="qmiss" data-d="${d.id}" data-q="${i}" data-v="term">I didn't know the term</button><button class="btn sm" data-act="qmiss" data-d="${d.id}" data-q="${i}" data-v="concept">I knew the term but chose wrong</button></div>`;
+  } else if (!ok && ms === "term") {
+    h += `<p class="muted">Added <b>${esc(q.term || "this term")}</b> to today's flashcards. ${review ? "The primer section below covers it too." : ""}</p>${review ? `<div class="row">${review}</div>` : ""}`;
+  } else if (!ok && ms === "concept") {
+    h += `<p class="muted">The idea is the gap, not the word. Reread the section that covers it, then retake the quiz.</p>${review ? `<div class="row">${review}</div>` : ""}`;
+  } else if (ok && cf === "guess" && review) {
+    h += `<div class="row">${review}</div>`;
+  }
+  return h + `</div>`;
+}
+function lockAnswer(id, qi, v, cf) {
+  const d = D[id], sel = quizSel[id] || (quizSel[id] = {}); if (sel[qi] != null) return;
+  sel[qi] = v; (quizConf[id] || (quizConf[id] = {}))[qi] = cf;
+  if (quizPend[id]) delete quizPend[id][qi];
+  logAnswer(id, qi, v, v === d.quiz[qi].a, cf);
+  if (Object.keys(sel).length === d.quiz.length) { const right = d.quiz.filter((q, i) => sel[i] === q.a).length; const prev = S.quiz[id]; if (!prev || right > prev.best) { S.quiz[id] = { best: right, total: d.quiz.length }; save(); } }
+}
+function recordMiss(id, qi, why) {
+  const d = D[id], q = d.quiz[qi]; (quizMiss[id] || (quizMiss[id] = {}))[qi] = why;
+  const item = q.id || `${id}:q${qi}`, att = quizAttempt[id];
+  for (let k = S.answers.length - 1; k >= 0; k--) { const r = S.answers[k]; if (r.item === item && r.att === att) { r.miss = why; break; } }
+  if (why === "term" && q.term) {
+    let c = findCard(id, q.card || q.term);
+    if (!c) { c = { key: "qterm:" + item, dom: id, t: q.term, d: q.def || "" }; S.qcards = (S.qcards || []).filter(x => x.key !== c.key).concat([c]); syncQuizCards(); }
+    const st = S.cards[c.key]; S.cards[c.key] = { box: st ? Math.min(st.box, 1) || 1 : 1, due: localISO() };
+    cardQueue = null;
+  }
   save();
 }
 
@@ -2240,6 +2295,8 @@ async function startFresh() {
   CASES = { items: [], updated: Date.now() };
   for (const k in quizSel) delete quizSel[k];
   for (const k in quizAttempt) delete quizAttempt[k];
+  for (const o of [quizPend, quizConf, quizMiss]) for (const k in o) delete o[k];
+  syncQuizCards();
   for (const k in modTab) delete modTab[k];
   cardQueue = null; cardIdx = 0; cardFlip = false;
   try { localStorage.setItem(KEY_STATE, JSON.stringify(S)); localStorage.setItem(KEY_CASES, JSON.stringify(CASES)); } catch (e) {}
@@ -2408,12 +2465,12 @@ function viewModule(id) {
   const d = D[id]; if (!d) return viewHome();
   const tab = modTab[id] || "learn";
   const tabs = [["learn", "1 Learn"], ["cando", "2 Can-do (you: L" + level(id) + ")"], ["quiz", "3 Quiz"], ["practice", "4 Practice"], ["terms", "5 Terms"]];
-  const howto = { learn: "Step 1 of 5. Read the primer, then note the questions fluent people ask. Next, rate yourself on the Can-do tab.", cando: "Step 2 of 5. Check each statement you could genuinely demonstrate. Your level is the highest level where every statement is checked.", quiz: "Step 3 of 5. Click one answer per question. The explanation appears straight away. Retake any time; your best score is kept.", practice: "Step 4 of 5. Write your answer first, then get Claude's feedback or reveal the key points. These drills are the evidence for L3.", terms: "Step 5 of 5. These terms are already in your flashcard deck." };
+  const howto = { learn: "Step 1 of 5. Read the primer, then note the questions fluent people ask. Next, rate yourself on the Can-do tab.", cando: "Step 2 of 5. Check each statement you could genuinely demonstrate. Your level is the highest level where every statement is checked.", quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Retake any time; your best score is kept.", practice: "Step 4 of 5. Write your answer first, then get Claude's feedback or reveal the key points. These drills are the evidence for L3.", terms: "Step 5 of 5. These terms are already in your flashcard deck." };
   let h = `<div class="mod-head"><div class="row"><span class="tag">Domain ${d.code.slice(1)}</span><span class="eyebrow">Phase ${d.phase} · ${PHASES.find(p => p.id === d.phase).name}</span>${d.nist.map(n => `<span class="tag nist">NIST ${n}</span>`).join("")}</div>
   <h1>${esc(d.title)}</h1><div class="row">${d.roles.map(r => `<span class="chip">${ROLES[r]}</span>`).join("")}</div><p class="why">${esc(d.why)}</p></div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${tab === k ? "on" : ""}" data-act="mtab" data-d="${id}" data-v="${k}">${l}</button>`).join("")}</div><p class="muted" style="font-size:.88rem">${howto[tab]}</p>`;
   if (tab === "learn") {
-    h += `<div class="panel">${d.verified ? `<div class="note">${esc(d.verified)}</div>` : ""}${d.primer.map(s => `<div class="sec"><h2>${esc(s.h)}</h2><div class="prose">${s.body}</div></div>`).join("")}</div>
+    h += `<div class="panel">${d.verified ? `<div class="note">${esc(d.verified)}</div>` : ""}${d.primer.map((s, si) => `<div class="sec" id="sec-${d.id}-${si}"><h2>${esc(s.h)}</h2><div class="prose">${s.body}</div></div>`).join("")}</div>
     <div class="panel"><h3>Questions fluent people ask</h3><ul class="keyqs">${d.keyQs.map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>`;
     if (d.refs.length) h += `<div class="panel"><h3>References</h3><ul class="pts">${d.refs.map(r => `<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a></li>`).join("")}</ul></div>`;
     h += navNext(id);
@@ -2426,12 +2483,16 @@ function viewModule(id) {
     }
     h += `</div><p class="muted" style="font-size:.85rem">Evidence that supports L3: a Fluent score on this module's scenario or explain-back drill, or a strong role-play debrief. Advisory (L4) statements are parked for the V2-Expert release.</p></div>`;
   } else if (tab === "quiz") {
-    const sel = quizSel[id] || (quizSel[id] = {});
+    const sel = quizSel[id] || (quizSel[id] = {}), pend = quizPend[id] || {}, conf = quizConf[id] || {}, miss = quizMiss[id] || {};
     const answered = Object.keys(sel).length, right = d.quiz.filter((q, i) => sel[i] === q.a).length;
-    h += `<div class="panel"><div class="row between"><h2>Check your understanding</h2><span class="mono">${answered === d.quiz.length ? `Score ${right}/${d.quiz.length}` : `${answered}/${d.quiz.length} answered`} · best ${quizStr(id)}</span></div>`;
+    h += `<div class="panel"><div class="row between"><h2>Check your understanding</h2><span class="mono">${answered === d.quiz.length ? `Score ${right}/${d.quiz.length}` : `${answered}/${d.quiz.length} answered`} · best ${quizStr(id)}</span></div>
+    <p class="muted" style="font-size:.85rem">Pick an answer, then say how sure you are to lock it in. If you miss one, tell the app why: it sends you to the right fix.</p>`;
     d.quiz.forEach((q, i) => {
-      const s = sel[i];
-      h += `<div class="q"><b>${i + 1}. ${esc(q.q)}</b>${q.opts.map((o, j) => { let cls = ""; if (s != null) { if (j === q.a) cls = "right"; else if (j === s) cls = "wrong"; } return `<button class="opt ${cls}" data-act="qa" data-d="${id}" data-q="${i}" data-v="${j}" ${s != null ? "disabled" : ""}><span class="k">${"ABCD"[j]}</span><span>${esc(o)}</span></button>`; }).join("")}${s != null ? `<p class="explain">${s === q.a ? "Correct. " : "Not quite. "}${esc(q.why)}</p>` : ""}</div>`;
+      const s = sel[i], pv = pend[i];
+      h += `<div class="q" id="q-${id}-${i}"><b>${i + 1}. ${esc(q.q)}</b>${q.opts.map((o, j) => { let cls = ""; if (s != null) { if (j === q.a) cls = "right"; else if (j === s) cls = "wrong"; } else if (j === pv) cls = "picked"; return `<button class="opt ${cls}" data-act="qa" data-d="${id}" data-q="${i}" data-v="${j}" ${s != null ? "disabled" : ""}><span class="k">${"ABCD"[j]}</span><span>${esc(o)}</span></button>`; }).join("")}`;
+      if (s == null && pv != null) h += `<div class="confrow"><span class="muted">How sure are you?</span>${CONF.map(([k, l]) => `<button class="btn sm" data-act="qconf" data-d="${id}" data-q="${i}" data-v="${k}">${l}</button>`).join("")}</div>`;
+      if (s != null) h += quizFeedback(d, q, i, s, conf[i], miss[i]);
+      h += `</div>`;
     });
     h += `<div class="row"><button class="btn" data-act="qreset" data-d="${id}">Retake</button></div></div>`;
   } else if (tab === "practice") {
@@ -2672,13 +2733,19 @@ document.addEventListener("click", async e => {
   else if (a === "mtab") { modTab[el.dataset.d] = el.dataset.v; render(); }
   else if (a === "qa") {
     const id = el.dataset.d, qi = Number(el.dataset.q), v = Number(el.dataset.v);
-    const sel = quizSel[id] || (quizSel[id] = {}); if (sel[qi] != null) return; sel[qi] = v;
-    const d = D[id];
-    logAnswer(id, qi, v, v === d.quiz[qi].a);
-    if (Object.keys(sel).length === d.quiz.length) { const right = d.quiz.filter((q, i) => sel[i] === q.a).length; const prev = S.quiz[id]; if (!prev || right > prev.best) { S.quiz[id] = { best: right, total: d.quiz.length }; save(); } }
-    render();
+    if ((quizSel[id] || {})[qi] != null) return;
+    (quizPend[id] || (quizPend[id] = {}))[qi] = v; render();
   }
-  else if (a === "qreset") { quizSel[el.dataset.d] = {}; delete quizAttempt[el.dataset.d]; render(); }
+  else if (a === "qconf") {
+    const id = el.dataset.d, qi = Number(el.dataset.q), v = (quizPend[id] || {})[qi]; if (v == null) return;
+    lockAnswer(id, qi, v, el.dataset.v); render();
+  }
+  else if (a === "qmiss") { recordMiss(el.dataset.d, Number(el.dataset.q), el.dataset.v); render(); if (el.dataset.v === "term") toast("Added to today's flashcards"); }
+  else if (a === "qreview") {
+    const id = el.dataset.d; modTab[id] = "learn"; render();
+    const t = document.getElementById(`sec-${id}-${el.dataset.sec}`); if (t) { t.scrollIntoView({ behavior: "smooth", block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 2200); }
+  }
+  else if (a === "qreset") { const id = el.dataset.d; quizSel[id] = {}; delete quizPend[id]; delete quizConf[id]; delete quizMiss[id]; delete quizAttempt[id]; render(); }
   else if (a === "dataexport") { dataExport(); }
   else if (a === "datacopy") { try { await navigator.clipboard.writeText(DATA.exportJSON); toast("Copied"); } catch (e) { const t = $("#data-json"); if (t) { t.select(); toast("Selected: press Ctrl/⌘+C"); } } }
   else if (a === "fresh") { if (DATA.armed) await startFresh(); else { DATA.armed = true; render(); } }
