@@ -262,7 +262,7 @@ function addDays(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.ge
 
 // ---------- State ----------
 function defaultState() {
-  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [], qcards: [],
+  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [], qcards: [], scenes: {},
     applied: { weeks: {}, gates: {}, stake: {}, findings: APPLIED.findingsSeed.map(f => ({ ...f })), exposure: {} },
     lens: "all", updated: 0 };
 }
@@ -456,7 +456,7 @@ async function startFresh() {
   CASES = { items: [], updated: Date.now() };
   for (const k in quizSel) delete quizSel[k];
   for (const k in quizAttempt) delete quizAttempt[k];
-  for (const o of [quizPend, quizConf, quizMiss]) for (const k in o) delete o[k];
+  for (const o of [quizPend, quizConf, quizMiss, sceneStep, scenePick]) for (const k in o) delete o[k];
   syncQuizCards();
   for (const k in modTab) delete modTab[k];
   cardQueue = null; cardIdx = 0; cardFlip = false;
@@ -558,7 +558,7 @@ function renderSide(route) {
     const lv = level(d.id);
     h += `<a href="#m-${d.id}" class="${route === "m-" + d.id ? "on" : ""}"><span class="mono">${d.code}</span><span>${esc(d.title)}</span><span class="lvmini">${[1, 2, 3].map(i => `<i class="${i <= lv ? "on" : ""}"></i>`).join("")}</span></a>`;
   }
-  h += `</div><div class="side-foot" id="savestat">${statusHTML()}</div>`;
+  h += `</div><div class="side-foot"><div id="savestat">${statusHTML()}</div><div class="build">Version ${APP_BUILD}</div></div>`;
   $("#side").innerHTML = h;
 }
 
@@ -624,10 +624,57 @@ function viewPath() {
 const modTab = {};
 const quizSel = {};
 const LV_HOWTO = {
-  learn: "Step 1 of 5. Read the primer, then note the questions fluent people ask. Your level in this domain comes from the quiz.",
+  learn: "Step 1 of 5. Read the primer, step through the In practice scene, then note the questions fluent people ask. Your level in this domain comes from the quiz.",
   cando: "Step 2 of 5. A reflection checklist. These statements don't set your level; the quiz does. Use them to spot what you'd still struggle to do in a real conversation.",
   quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Pass a level with 3 of its 4 questions, at that level and every level below. Retake any time; your latest answers count."
 };
+// ---------- "In practice" scenes (phase 5) ----------
+const sceneStep = {}, scenePick = {};
+const PERSON = tone => `<svg viewBox="0 0 64 64" aria-hidden="true" class="sc-fig ${tone}"><circle cx="32" cy="22" r="12"/><path d="M10 60c0-13 10-21 22-21s22 8 22 21z"/></svg>`;
+function sceneScreen(sc, step) {
+  let scr = null; for (let i = 0; i <= step; i++) if (sc.beats[i].screen) scr = sc.beats[i].screen;
+  if (!scr) return `<div class="sc-screen idle"></div>`;
+  let body = "";
+  if (scr.idle) body = `<div class="sc-idle">${esc(scr.idle)}</div>`;
+  else if (scr.q) body = `<div class="sc-msg user">${esc(scr.q)}</div><div class="sc-msg bot">${esc(scr.a)}</div>`;
+  else if (scr.tally) body = `<div class="sc-tally"><span class="sc-check">✓</span>${esc(scr.tally)}</div>`;
+  else if (scr.split) body = `<div class="sc-split">${scr.split.map((t, i) => `<div><span class="eyebrow">Run ${i + 1}</span><div class="sc-msg bot">${esc(t)}</div></div>`).join("")}</div>`;
+  return `<div class="sc-screen"><div class="sc-bar"><i></i><i></i><i></i><span>PolicyPal</span></div><div class="sc-body">${body}</div></div>`;
+}
+function sceneHTML(d) {
+  const sc = d.scene; if (!sc) return "";
+  const id = d.id, n = sc.beats.length, step = Math.min(sceneStep[id] || 0, n - 1), b = sc.beats[step], pick = scenePick[id];
+  const pausedAt = sc.beats.findIndex(x => x.pause), blocked = b.pause && pick == null;
+  let speaker = b.who, line = b.say || b.think || "", kind = b.think ? "think" : "say";
+  if (b.pause && pick != null) { const o = b.options.find(x => x.lv === pick); speaker = o.who; line = o.reply; kind = "say"; }
+  let h = `<div class="panel scene" id="scene-${id}" tabindex="0" aria-label="In practice scene: ${esc(sc.title)}">
+  <div class="row between"><div><div class="eyebrow">Step 2 · In practice</div><h3 style="margin:2px 0 0">${esc(sc.title)}</h3><p class="muted" style="font-size:.85rem;margin:2px 0 0">Click Next to step through. It pauses to ask what you would say.</p></div><span class="mono">${step + 1} / ${n}</span></div>`;
+  if (b.end) {
+    h += `<div class="sc-end"><p class="sc-take">${esc(b.takeaway)}</p><div class="row">${b.terms.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
+    ${pick != null ? `<p class="muted" style="font-size:.85rem">At the pause you chose the L${pick} question. ${pick === 3 ? "That's the one that moved the room to a decision." : "Next time, try the L" + Math.min(3, pick + 1) + " question and see how it changes the conversation."}</p>` : ""}
+    <div class="row">${b.sec != null && d.primer[b.sec] ? `<button class="btn sm" data-act="qreview" data-d="${id}" data-sec="${b.sec}">Review: ${esc(d.primer[b.sec].h)}</button>` : ""}<button class="btn sm" data-act="mtab" data-d="${id}" data-v="quiz">Take the quiz</button></div></div>`;
+  } else {
+    const si = sc.cast.findIndex(p => p.id === speaker), tail = si < 0 ? 50 : ((si * 2 + 1) / (sc.cast.length * 2)) * 100;
+    h += `<div class="sc-stage">${sceneScreen(sc, step)}<div class="sc-right"><div class="sc-talk">${si >= 0 && line ? `<div class="sc-bubble ${kind}" style="--tail:${tail.toFixed(1)}%" aria-live="polite"><b class="sc-who">${esc(sc.cast[si].name)}${kind === "think" ? " (thinking)" : ""}</b>${esc(line)}</div>` : ""}</div>
+    <div class="sc-cast">${sc.cast.map(p => `<div class="sc-person ${p.id === speaker ? "on" : ""}">${PERSON(p.tone)}<div class="sc-name"><b>${esc(p.name)}</b><span>${esc(p.role)}</span></div></div>`).join("")}</div></div></div>`;
+    if (b.cap) h += `<p class="sc-cap">${esc(b.cap)}</p>`;
+    if (b.pause) {
+      h += `<div class="sc-pause"><b>${esc(b.prompt)}</b><p class="muted" style="font-size:.85rem;margin:2px 0 8px">Pick the question you'd ask. Each level is a real option; see how the room responds.</p>${b.options.map(o => `<button class="sc-opt ${pick === o.lv ? "on" : ""}" data-act="scpick" data-d="${id}" data-v="${o.lv}"><span class="tag">L${o.lv} ${LEVELS[o.lv].name}</span><span>${esc(o.q)}</span></button>`).join("")}
+      ${pick != null ? `<div class="note" style="margin-top:8px">${esc(b.options.find(x => x.lv === pick).note)}</div>` : ""}</div>`;
+    }
+  }
+  const dots = sc.beats.map((x, i) => `<i class="${i === step ? "on" : i < step ? "done" : ""} ${x.pause ? "p" : ""}"></i>`).join("");
+  h += `<div class="sc-ctrl"><button class="btn sm" data-act="scstep" data-d="${id}" data-v="-1" ${step === 0 ? "disabled" : ""}>← Back</button><div class="sc-dots" aria-hidden="true">${dots}</div>
+  ${b.end ? `<button class="btn sm primary" data-act="screplay" data-d="${id}">↺ Replay</button>` : `<button class="btn sm primary" data-act="scstep" data-d="${id}" data-v="1" ${blocked ? "disabled" : ""}>${blocked ? "Pick a question" : b.pause ? "See how it plays out →" : "Next →"}</button>`}</div>`;
+  if (step > 0 && !b.end) h += `<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="btn ghost sm" data-act="screplay" data-d="${id}">↺ Start over</button></div>`;
+  return h + `</div>`;
+}
+function sceneMove(id, delta) {
+  const sc = D[id].scene, n = sc.beats.length, cur = sceneStep[id] || 0;
+  if (delta > 0 && sc.beats[cur].pause && scenePick[id] == null) return;
+  const next = Math.max(0, Math.min(n - 1, cur + delta)); sceneStep[id] = next;
+  if (sc.beats[next].end) { const prev = S.scenes[id] || {}; S.scenes[id] = { done: true, at: new Date().toISOString(), views: (prev.views || 0) + 1, picks: (prev.picks || []).concat(scenePick[id] != null ? [scenePick[id]] : []).slice(-20) }; save(); }
+}
 function keyQsHTML(d) {
   if (!d.keyQs.length || typeof d.keyQs[0] === "string") return `<ul class="keyqs">${d.keyQs.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`;
   const cur = level(d.id), useNow = Math.min(MAXL, Math.max(1, cur));
@@ -635,7 +682,7 @@ function keyQsHTML(d) {
   const order = [useNow].concat(nextL && nextL !== useNow ? [nextL] : []).concat([1, 2, 3].filter(L => L !== useNow && L !== nextL));
   const label = L => L === useNow ? "Use these now" : L === nextL ? "Where you're headed" : (L < useNow ? "Foundations you've covered" : "Later");
   return order.map(L => { const qs = d.keyQs.filter(x => x.lv === L); if (!qs.length) return "";
-    return `<div class="kq-group ${L === useNow ? "now" : ""}"><div class="row"><span class="tag">L${L} ${LEVELS[L].name}</span><span class="eyebrow">${label(L)}</span></div><ul class="keyqs">${qs.map(x => `<li><b>${esc(x.q)}</b><span class="kq-when">When: ${esc(x.when)}${x.sec != null && d.primer[x.sec] ? ` · <a href="#" data-act="qreview" data-d="${d.id}" data-sec="${x.sec}">${esc(d.primer[x.sec].h)}</a>` : ""}</span></li>`).join("")}</ul></div>`; }).join("");
+    return `<div class="kq-group ${L === useNow ? "now" : ""}"><div class="row"><span class="tag">L${L} ${LEVELS[L].name}</span><span class="eyebrow">${label(L)}</span></div><ul class="keyqs kq-cue">${qs.map(x => `<li><span class="kq-sit">${esc(x.when)} →</span><span class="kq-ask">“${esc(x.q)}”</span>${x.sec != null && d.primer[x.sec] ? `<a class="kq-link" href="#" data-act="qreview" data-d="${d.id}" data-sec="${x.sec}">Primer: ${esc(d.primer[x.sec].h)}</a>` : ""}</li>`).join("")}</ul></div>`; }).join("");
 }
 function viewModule(id) {
   const d = D[id]; if (!d) return viewHome();
@@ -648,8 +695,10 @@ function viewModule(id) {
   <h1>${esc(d.title)}</h1><div class="row">${d.roles.map(r => `<span class="chip">${ROLES[r]}</span>`).join("")}</div><p class="why">${esc(d.why)}</p></div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${tab === k ? "on" : ""}" data-act="mtab" data-d="${id}" data-v="${k}">${l}</button>`).join("")}</div><p class="muted" style="font-size:.88rem">${lvd && LV_HOWTO[tab] ? LV_HOWTO[tab] : howto[tab]}</p>`;
   if (tab === "learn") {
-    h += `<div class="panel">${d.verified ? `<div class="note">${esc(d.verified)}</div>` : ""}${d.primer.map((s, si) => `<div class="sec" id="sec-${d.id}-${si}"><h2>${esc(s.h)}</h2><div class="prose">${s.body}</div></div>`).join("")}</div>
-    <div class="panel"><h3>Questions fluent people ask</h3>${keyQsHTML(d)}</div>`;
+    const steps = [["primer-" + id, "Primer", "the reading"]].concat(d.scene ? [["scene-" + id, "In practice", "a short scene"]] : []).concat([["kq-" + id, "Questions fluent people ask", "when to use which"]]);
+    h += `<div class="onpage"><span class="eyebrow">On this page</span>${steps.map((st, i) => `<button class="onpage-step" data-act="jump" data-t="${st[0]}"><b>${i + 1}</b><span>${st[1]}<small>${st[2]}</small></span></button>`).join(`<span class="onpage-arrow">→</span>`)}</div>`;
+    h += `<div class="panel" id="primer-${id}"><div class="eyebrow">Step 1 · Primer</div>${d.verified ? `<div class="note">${esc(d.verified)}</div>` : ""}${d.primer.map((s, si) => `<div class="sec" id="sec-${d.id}-${si}"><h2>${esc(s.h)}</h2><div class="prose">${s.body}</div></div>`).join("")}</div>
+    ${sceneHTML(d)}<div class="panel" id="kq-${id}"><div class="eyebrow">Step ${steps.length} · Questions fluent people ask</div><h3 style="margin-top:2px">Questions fluent people ask</h3>${keyQsHTML(d)}</div>`;
     if (d.refs.length) h += `<div class="panel"><h3>References</h3><ul class="pts">${d.refs.map(r => `<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a></li>`).join("")}</ul></div>`;
     h += navNext(id);
   } else if (tab === "cando") {
@@ -927,6 +976,10 @@ document.addEventListener("click", async e => {
     lockAnswer(id, qi, v, el.dataset.v); render();
   }
   else if (a === "qmiss") { recordMiss(el.dataset.d, el.dataset.q, el.dataset.v); render(); if (el.dataset.v === "term") toast("Added to today's flashcards"); }
+  else if (a === "jump") { const t = document.getElementById(el.dataset.t); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (a === "scstep") { sceneMove(el.dataset.d, Number(el.dataset.v)); render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) f.focus({ preventScroll: true }); }
+  else if (a === "scpick") { scenePick[el.dataset.d] = Number(el.dataset.v); render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) f.focus({ preventScroll: true }); }
+  else if (a === "screplay") { sceneStep[el.dataset.d] = 0; delete scenePick[el.dataset.d]; render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ behavior: "smooth", block: "nearest" }); } }
   else if (a === "qreview") {
     e.preventDefault(); const id = el.dataset.d; modTab[id] = "learn"; render();
     const t = document.getElementById(`sec-${id}-${el.dataset.sec}`); if (t) { t.scrollIntoView({ behavior: "smooth", block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 2200); }
@@ -993,6 +1046,8 @@ document.addEventListener("input", e => {
   else if (a === "gq") { glossQ = el.value; $("#glist").innerHTML = glossList(); }
 });
 document.addEventListener("keydown", e => {
+  const scn = e.target.closest && e.target.closest(".scene");
+  if (scn && (e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target === scn) { e.preventDefault(); const id = scn.id.slice(6); sceneMove(id, e.key === "ArrowRight" ? 1 : -1); render(); const f = document.getElementById(scn.id); if (f) f.focus({ preventScroll: true }); }
   if (e.target.id === "rp-in" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const b = document.querySelector('[data-act="rpsend"]'); if (b && !b.disabled) b.click(); }
   if (e.target.classList && e.target.classList.contains("card") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); cardFlip = !cardFlip; render(); }
 });

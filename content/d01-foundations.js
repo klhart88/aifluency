@@ -49,6 +49,36 @@ DOMAINS.push({
 </ol>
 <p>When someone proposes fine-tuning to "make it know our policies," the fluent response is to ask why RAG would not work first.</p>` }
   ],
+  // "In practice" scene (phase 5). Beats are stepped through with Back / Next; one beat is the pause point.
+  // A beat's screen carries forward until another beat sets one.
+  scene: {
+    title: "Ten perfect answers",
+    setting: "Sprint review. The team has built an HR policy assistant for 4,000 employees.",
+    cast: [
+      { id: "priya", name: "Priya", role: "HR director, sponsor", tone: "c1" },
+      { id: "marcus", name: "Marcus", role: "Developer", tone: "c2" },
+      { id: "you", name: "You", role: "Risk & governance", tone: "c3" }
+    ],
+    beats: [
+      { cap: "Sprint review. The team has built an HR policy assistant that will answer leave and benefits questions for 4,000 employees.", screen: { idle: "PolicyPal: ask me about HR policies" } },
+      { who: "marcus", say: "Ask it anything about our leave policy. I've lined up ten questions.", screen: { q: "How many weeks of parental leave do I get?", a: "Full-time employees get 16 weeks of paid parental leave, starting from the birth or placement date." } },
+      { cap: "Question after question, the answers come back clear and correct.", screen: { tally: "10 of 10 answered correctly" } },
+      { who: "priya", say: "That's flawless. Let's roll it out to everyone next week." },
+      { who: "you", think: "Everyone's nodding. Ten good answers... but what do they actually prove?" },
+      { pause: true, prompt: "What would you ask here?", options: [
+        { lv: 1, q: "Does it look things up, or answer from what it learned in training?", who: "marcus", reply: "It reads the policy documents when you ask. That's how it knows our numbers.", note: "A good start: now you know where the answers come from. It doesn't yet test whether ten answers are enough to launch." },
+        { lv: 2, q: "Will the same question give the same answer every time, and how are we testing for that?", who: "marcus", reply: "Not word for word... and honestly, the testing is these ten.", note: "This surfaces the two real issues: answers vary, and ten questions isn't testing. The L3 question turns that into a decision about what 'done' means." },
+        { lv: 3, q: "What's the test set, and what pass rate counts as done?", who: "marcus", reply: "Right now, the test set is the ten I picked.", note: "This names what's missing and asks the room to define 'done' before launch. The scene continues with this question." }
+      ] },
+      { who: "you", say: "What's the test set, and what pass rate counts as done?" },
+      { who: "marcus", say: "Well... the ten I picked. Let me run the first one again.", screen: { split: ["Full-time employees get 16 weeks of paid parental leave, starting from the birth or placement date.", "You're entitled to 16 weeks of parental leave."] }, cap: "Same question, second run. This time the answer drops \"paid\" and the start date." },
+      { who: "priya", say: "Huh. Both sound right. Which one will people get?" },
+      { who: "you", say: "Either one. It can vary. Let's have HR pull 150 real questions employees ask, score every answer, and agree that 95% must be fully correct before we launch." },
+      { who: "priya", say: "So, two more weeks?" },
+      { who: "you", say: "Two weeks to know it's right for 4,000 people, instead of finding out from them." },
+      { end: true, takeaway: "Ten good answers is a demo, not evidence. Because LLM output is non-deterministic, quality is measured over a representative test set, scored repeatedly, against a pass threshold agreed before launch.", terms: ["Non-deterministic", "Representative test set", "Pass threshold"], sec: 1 }
+    ]
+  },
   keyQs: [
     { lv: 1, q: "When you say \"AI\" here, do you mean predictive, generative or agentic?", when: "Someone says \"AI\" without saying what kind", sec: 0 },
     { lv: 1, q: "Is that the app people use, or the model underneath it?", when: "A product name is used for everything", sec: 3 },
