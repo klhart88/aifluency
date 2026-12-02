@@ -327,7 +327,7 @@ async function initCaps() {
       }
     }
   } catch (e) { /* stay local */ }
-  syncQuizCards(); render();
+  syncQuizCards(); backfillLightReview(); render();
 }
 
 // ---------- Answer log (schema v2) ----------
@@ -389,8 +389,8 @@ function quizFeedback(d, q, k, s, cf, ms) {
     h += `<p class="muted">Added <b>${esc(q.term || "this term")}</b> to today's flashcards. ${review ? "The primer section below covers it too." : ""}</p>${review ? `<div class="row">${review}</div>` : ""}`;
   } else if (!ok && ms === "concept") {
     h += `<p class="muted">The idea is the gap, not the word. Reread the section that covers it, then retake the quiz.</p>${review ? `<div class="row">${review}</div>` : ""}`;
-  } else if (ok && cf === "guess" && review) {
-    h += `<div class="row">${review}</div>`;
+  } else if (ok && (cf === "guess" || cf === "think") && q.term && !q.isTwin) {
+    h += `<p class="muted">Since you weren't sure, <b>${esc(q.term)}</b> will come back in your flashcards ${cf === "guess" ? "tomorrow" : "in 3 days"} for a quick review.</p>${cf === "guess" && review ? `<div class="row">${review}</div>` : ""}`;
   }
   return h + `</div>`;
 }
@@ -400,9 +400,33 @@ function lockAnswer(id, k, v, cf) {
   sel[k] = v; (quizConf[id] || (quizConf[id] = {}))[k] = cf;
   if (quizPend[id]) delete quizPend[id][k];
   logAnswer(id, k, v, ok, cf);
+  if (ok && (cf === "think" || cf === "guess")) scheduleLightReview(id, q, cf === "guess" ? 1 : 3);
   if (q.isTwin) recordMiss(id, String(k).slice(0, -1), ok ? "term" : "concept");
   const base = d.quiz.map((_, i) => String(i));
   if (base.every(b => sel[b] != null)) { const right = base.filter(b => sel[b] === d.quiz[b].a).length; const prev = S.quiz[id]; if (!prev || prev.total !== d.quiz.length || right > prev.best) { S.quiz[id] = { best: right, total: d.quiz.length }; save(); } }
+}
+// Correct but unsure: bring the term's flashcard back soon (never pushes an earlier due date later).
+function scheduleLightReview(id, q, days) {
+  if (!q.term) return;
+  let c = findCard(id, q.card || q.term);
+  if (!c) { c = { key: "qterm:" + q.id, dom: id, t: q.term, d: q.def || "" }; S.qcards = (S.qcards || []).filter(x => x.key !== c.key).concat([c]); syncQuizCards(); }
+  const due = addDays(localISO(), days), st = S.cards[c.key];
+  if (!st || !st.due || st.due > due) S.cards[c.key] = { box: st ? Math.min(st.box || 1, 2) : 1, due };
+  cardQueue = null; save();
+}
+// One-time catch-up for unsure-but-correct answers logged before light review existed:
+// only terms whose card has never been scheduled, due 3 days (1 for a guess) after the answer.
+function backfillLightReview() {
+  let changed = false;
+  for (const r of S.answers) {
+    if (!r.ok || !(r.conf === "think" || r.conf === "guess") || r.twin || !D[r.dom]) continue;
+    const q = D[r.dom].quiz.find(x => x.id === r.item); if (!q || !q.term) continue;
+    let c = findCard(r.dom, q.card || q.term);
+    if (c && S.cards[c.key]) continue;
+    if (!c) { c = { key: "qterm:" + q.id, dom: r.dom, t: q.term, d: q.def || "" }; S.qcards = (S.qcards || []).filter(x => x.key !== c.key).concat([c]); syncQuizCards(); }
+    S.cards[c.key] = { box: 1, due: addDays(localISO(new Date(r.at)), r.conf === "guess" ? 1 : 3) }; changed = true;
+  }
+  if (changed) { cardQueue = null; save(); }
 }
 function recordMiss(id, k, why) {
   const d = D[id], q = quizItem(d, k); (quizMiss[id] || (quizMiss[id] = {}))[k] = why;
@@ -1095,5 +1119,6 @@ document.addEventListener("keydown", e => {
 });
 
 syncCaseCards();
+backfillLightReview();
 render();
 initCaps();
