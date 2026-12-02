@@ -321,3 +321,38 @@ details[open]{padding-bottom:12px}
 .kq-ask{font-weight:600}
 .kq-link{font-size:.78rem}
 .side-foot .build{font-size:.72rem;color:var(--ink3);margin-top:4px}
+
+/* ---------- Scene v2 (1 Dec pilot feedback) ---------- */
+@keyframes scpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent)}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.pulse{animation:scpulse 1.6s ease-out 0.9s infinite}
+.sc-tap.pulse{animation-delay:.2s}
+.sc-tap{align-self:center;display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px auto 4px;text-align:center}
+.sc-tap small{font-weight:400;opacity:.9;font-size:.78rem}
+.sc-typing{display:flex;gap:4px;padding:10px 12px}
+.sc-typing i{width:6px;height:6px;border-radius:50%;background:var(--ink3);animation:scdot 1s infinite}
+.sc-typing i:nth-child(2){animation-delay:.15s} .sc-typing i:nth-child(3){animation-delay:.3s}
+@keyframes scdot{0%,80%,100%{opacity:.25;transform:none}40%{opacity:1;transform:translateY(-2px)}}
+.sc-introcard{margin:12px 0 4px;padding:16px;border-radius:var(--r);background:var(--sunk);animation:scfade .35s ease}
+.sc-introcast{display:flex;gap:28px;justify-content:center;margin-top:10px}
+.sc-cap{display:flex;gap:10px;align-items:baseline;border-left:none;padding:8px 12px;border-radius:8px;background:var(--sunk);font-style:italic}
+.sc-narr{flex:none;font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:var(--panel)}
+/* speaker clarity */
+.sc-person:not(.on){opacity:.38}
+.sc-person.on .sc-fig{filter:drop-shadow(0 0 0 transparent);transform:translateY(-4px) scale(1.08)}
+.sc-person.on .sc-name b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.sc-person.on.c1 .sc-name b{text-decoration-color:var(--accent)} .sc-person.on.c2 .sc-name b{text-decoration-color:var(--l3)} .sc-person.on.c3 .sc-name b{text-decoration-color:var(--good)}
+.sc-bubble{border-left-width:5px}
+.sc-bubble.c1{border-left-color:var(--accent)} .sc-bubble.c2{border-left-color:var(--l3)} .sc-bubble.c3{border-left-color:var(--good)}
+.sc-bubble.c1 .sc-who{color:var(--accent)} .sc-bubble.c2 .sc-who{color:var(--l3)} .sc-bubble.c3 .sc-who{color:var(--good)}
+.sc-bubble::after{width:16px;height:16px;bottom:-9px}
+/* thought bubbles: cloud dots instead of a pointed tail */
+.sc-bubble.think{border-radius:22px;border-style:dashed;border-left-style:dashed;background:color-mix(in srgb, var(--panel) 85%, var(--sunk))}
+.sc-bubble.think::after{width:12px;height:12px;border-radius:50%;bottom:-16px;transform:translateX(-50%);border:1px dashed var(--line);background:var(--panel)}
+.sc-bubble.think::before{content:"";position:absolute;left:calc(var(--tail,50%) + 6px);bottom:-28px;width:7px;height:7px;border-radius:50%;border:1px dashed var(--line);background:var(--panel)}
+.sc-talk{margin-bottom:22px}
+.sc-opt span small{display:block;color:var(--ink3);font-size:.78rem;margin-top:2px}
+.sc-outcome{margin:2px 0 6px;padding:10px 12px;border-radius:8px;background:var(--panel);border-left:4px solid var(--l3);line-height:1.45}
+.sc-outcome.lv1{border-left-color:var(--warn)} .sc-outcome.lv2{border-left-color:var(--l2)} .sc-outcome.lv3{border-left-color:var(--good)}
+.sc-seen{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0 4px;font-size:.85rem}
+.sc-seen .tag.on{background:var(--good);color:#fff}
+@media (max-width: 860px){ .sc-introcast{gap:12px} }

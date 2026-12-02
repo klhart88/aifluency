@@ -456,7 +456,7 @@ async function startFresh() {
   CASES = { items: [], updated: Date.now() };
   for (const k in quizSel) delete quizSel[k];
   for (const k in quizAttempt) delete quizAttempt[k];
-  for (const o of [quizPend, quizConf, quizMiss, sceneStep, scenePick]) for (const k in o) delete o[k];
+  for (const o of [quizPend, quizConf, quizMiss, sceneStep, scenePick, sceneAct]) for (const k in o) delete o[k];
   syncQuizCards();
   for (const k in modTab) delete modTab[k];
   cardQueue = null; cardIdx = 0; cardFlip = false;
@@ -628,52 +628,92 @@ const LV_HOWTO = {
   cando: "Step 2 of 5. A reflection checklist. These statements don't set your level; the quiz does. Use them to spot what you'd still struggle to do in a real conversation.",
   quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Pass a level with 3 of its 4 questions, at that level and every level below. Retake any time; your latest answers count."
 };
-// ---------- "In practice" scenes (phase 5) ----------
-const sceneStep = {}, scenePick = {};
+// ---------- "In practice" scenes (v2: intro card, tap-to-act, branches per level) ----------
+const sceneStep = {}, scenePick = {}, sceneAct = {};
 const PERSON = tone => `<svg viewBox="0 0 64 64" aria-hidden="true" class="sc-fig ${tone}"><circle cx="32" cy="22" r="12"/><path d="M10 60c0-13 10-21 22-21s22 8 22 21z"/></svg>`;
-function sceneScreen(sc, step) {
-  let scr = null; for (let i = 0; i <= step; i++) if (sc.beats[i].screen) scr = sc.beats[i].screen;
-  if (!scr) return `<div class="sc-screen idle"></div>`;
+function scenePauseIdx(sc) { return sc.beats.findIndex(x => x.pause); }
+function scenePath(sc, pick) {
+  const pi = scenePauseIdx(sc), opts = sc.beats[pi].options;
+  const opt = opts.find(o => o.lv === pick) || null;
+  const branch = opt ? opt.branch : opts[opts.length - 1].branch; // before a pick, size the dots on the longest-known path
+  return sc.beats.slice(0, pi + 1).concat(branch, sc.beats.filter(b => b.end));
+}
+function actState(id, aid) { return (sceneAct[id] || {})[aid]; }
+function sceneScreen(d, path, step) {
+  const id = d.id, sc = d.scene; let scr = null, lastA = null, lastQ = null;
+  for (let i = 0; i <= step; i++) {
+    const b = path[i];
+    if (b.screen) scr = b.screen;
+    if (b.action) {
+      const st = actState(id, b.action.aid), done = st === "done" || i < step, act = b.action;
+      if (act.rerun) scr = done ? { split: [lastA, act.a] } : st === "typing" ? { split: [lastA, null] } : { q: lastQ, a: lastA, tap: act };
+      else scr = done ? { q: act.q, a: act.a } : st === "typing" ? { q: act.q, typing: true } : { empty: true, tap: act };
+      if (done && !act.rerun) { lastQ = act.q; lastA = act.a; }
+    }
+  }
+  if (!scr) scr = { idle: true };
+  const tapBtn = t => `<button class="btn primary sc-tap pulse" data-act="scact" data-d="${id}" data-aid="${t.aid}">${esc(t.label)}${t.q ? `<small>“${esc(t.q)}”</small>` : ""}</button>`;
   let body = "";
-  if (scr.idle) body = `<div class="sc-idle">${esc(scr.idle)}</div>`;
-  else if (scr.q) body = `<div class="sc-msg user">${esc(scr.q)}</div><div class="sc-msg bot">${esc(scr.a)}</div>`;
-  else if (scr.tally) body = `<div class="sc-tally"><span class="sc-check">✓</span>${esc(scr.tally)}</div>`;
-  else if (scr.split) body = `<div class="sc-split">${scr.split.map((t, i) => `<div><span class="eyebrow">Run ${i + 1}</span><div class="sc-msg bot">${esc(t)}</div></div>`).join("")}</div>`;
-  return `<div class="sc-screen"><div class="sc-bar"><i></i><i></i><i></i><span>PolicyPal</span></div><div class="sc-body">${body}</div></div>`;
+  if (scr.idle) body = `<div class="sc-idle">${esc(sc.product)}: ask me about HR policies</div>`;
+  else if (scr.empty) body = `<div class="sc-idle">${esc(sc.product)} is waiting for a question.</div>${tapBtn(scr.tap)}`;
+  else if (scr.tally) body = `<div class="sc-tally"><span class="sc-check">✓</span><span><b class="sc-count" ${path[step].screen === scr ? `data-to="${scr.tally}"` : ""}>${scr.tally}</b> ${esc(scr.label)}</span></div>`;
+  else if (scr.split) body = `<div class="sc-split">${scr.split.map((t, i) => `<div><span class="eyebrow">Run ${i + 1}</span>${t == null ? `<div class="sc-msg bot sc-typing"><i></i><i></i><i></i></div>` : `<div class="sc-msg bot">${esc(t)}</div>`}</div>`).join("")}</div>`;
+  else { body = `<div class="sc-msg user">${esc(scr.q)}</div>${scr.typing ? `<div class="sc-msg bot sc-typing"><i></i><i></i><i></i></div>` : `<div class="sc-msg bot">${esc(scr.a)}</div>`}`; if (scr.tap) body += tapBtn(scr.tap); }
+  return `<div class="sc-screen"><div class="sc-bar"><i></i><i></i><i></i><span>${esc(sc.product)}</span></div><div class="sc-body">${body}</div></div>`;
 }
 function sceneHTML(d) {
   const sc = d.scene; if (!sc) return "";
-  const id = d.id, n = sc.beats.length, step = Math.min(sceneStep[id] || 0, n - 1), b = sc.beats[step], pick = scenePick[id];
-  const pausedAt = sc.beats.findIndex(x => x.pause), blocked = b.pause && pick == null;
+  const id = d.id, pick = scenePick[id], path = scenePath(sc, pick), n = path.length, step = Math.min(sceneStep[id] || 0, n - 1), b = path[step];
+  const blockedPick = b.pause && pick == null, blockedAct = b.action && actState(id, b.action.aid) !== "done";
   let speaker = b.who, line = b.say || b.think || "", kind = b.think ? "think" : "say";
-  if (b.pause && pick != null) { const o = b.options.find(x => x.lv === pick); speaker = o.who; line = o.reply; kind = "say"; }
+  if (b.pause && pick != null) { speaker = "you"; line = sc.beats[scenePauseIdx(sc)].options.find(o => o.lv === pick).q; kind = "say"; }
   let h = `<div class="panel scene" id="scene-${id}" tabindex="0" aria-label="In practice scene: ${esc(sc.title)}">
-  <div class="row between"><div><div class="eyebrow">Step 2 · In practice</div><h3 style="margin:2px 0 0">${esc(sc.title)}</h3><p class="muted" style="font-size:.85rem;margin:2px 0 0">Click Next to step through. It pauses to ask what you would say.</p></div><span class="mono">${step + 1} / ${n}</span></div>`;
-  if (b.end) {
-    h += `<div class="sc-end"><p class="sc-take">${esc(b.takeaway)}</p><div class="row">${b.terms.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
-    ${pick != null ? `<p class="muted" style="font-size:.85rem">At the pause you chose the L${pick} question. ${pick === 3 ? "That's the one that moved the room to a decision." : "Next time, try the L" + Math.min(3, pick + 1) + " question and see how it changes the conversation."}</p>` : ""}
-    <div class="row">${b.sec != null && d.primer[b.sec] ? `<button class="btn sm" data-act="qreview" data-d="${id}" data-sec="${b.sec}">Review: ${esc(d.primer[b.sec].h)}</button>` : ""}<button class="btn sm" data-act="mtab" data-d="${id}" data-v="quiz">Take the quiz</button></div></div>`;
+  <div class="row between"><div><div class="eyebrow">Step 2 · In practice</div><h3 style="margin:2px 0 0">${esc(sc.title)}</h3></div><span class="mono">${step + 1} / ${n}</span></div>`;
+  if (b.intro) {
+    h += `<div class="sc-introcard"><div class="eyebrow">Setting the scene</div><p class="sc-take">${esc(sc.intro)}</p>
+    <div class="sc-introcast">${sc.cast.map(p => `<div class="sc-person on">${PERSON(p.tone)}<div class="sc-name"><b>${esc(p.name)}</b><span>${esc(p.role)}</span></div></div>`).join("")}</div>
+    <p class="muted" style="font-size:.85rem;margin:8px 0 0">Use <b>Next</b> to move on. When ${esc(sc.product)} needs you, a button will pulse inside its window.</p></div>`;
+  } else if (b.end) {
+    const opt = pick != null ? sc.beats[scenePauseIdx(sc)].options.find(o => o.lv === pick) : null;
+    const seen = new Set(((S.scenes[id] || {}).picks || []).concat(pick != null ? [pick] : []));
+    h += `<div class="sc-end">${opt ? `<div class="eyebrow">What your question led to</div><p class="sc-outcome lv${pick}">${esc(opt.outcome)}</p>` : ""}
+    <div class="eyebrow" style="margin-top:10px">The takeaway</div><p class="sc-take">${esc(b.takeaway)}</p><div class="row">${b.terms.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
+    <div class="sc-seen"><span class="muted">Endings you've seen:</span>${[1, 2, 3].map(L => `<span class="tag ${seen.has(L) ? "on" : ""}">${seen.has(L) ? "✓ " : ""}L${L}</span>`).join("")}</div>
+    <div class="row"><button class="btn sm primary ${seen.size < 3 ? "pulse" : ""}" data-act="sctry" data-d="${id}">Try a different question</button>${b.sec != null && d.primer[b.sec] ? `<button class="btn sm" data-act="qreview" data-d="${id}" data-sec="${b.sec}">Review: ${esc(d.primer[b.sec].h)}</button>` : ""}<button class="btn sm" data-act="mtab" data-d="${id}" data-v="quiz">Take the quiz</button></div></div>`;
   } else {
-    const si = sc.cast.findIndex(p => p.id === speaker), tail = si < 0 ? 50 : ((si * 2 + 1) / (sc.cast.length * 2)) * 100;
-    h += `<div class="sc-stage">${sceneScreen(sc, step)}<div class="sc-right"><div class="sc-talk">${si >= 0 && line ? `<div class="sc-bubble ${kind}" style="--tail:${tail.toFixed(1)}%" aria-live="polite"><b class="sc-who">${esc(sc.cast[si].name)}${kind === "think" ? " (thinking)" : ""}</b>${esc(line)}</div>` : ""}</div>
-    <div class="sc-cast">${sc.cast.map(p => `<div class="sc-person ${p.id === speaker ? "on" : ""}">${PERSON(p.tone)}<div class="sc-name"><b>${esc(p.name)}</b><span>${esc(p.role)}</span></div></div>`).join("")}</div></div></div>`;
-    if (b.cap) h += `<p class="sc-cap">${esc(b.cap)}</p>`;
+    const si = sc.cast.findIndex(p => p.id === speaker), tail = si < 0 ? 50 : ((si * 2 + 1) / (sc.cast.length * 2)) * 100, tone = si >= 0 ? sc.cast[si].tone : "";
+    h += `<div class="sc-stage">${sceneScreen(d, path, step)}<div class="sc-right"><div class="sc-talk">${si >= 0 && line ? `<div class="sc-bubble ${kind} ${tone}" style="--tail:${tail.toFixed(1)}%" aria-live="polite"><b class="sc-who">${esc(sc.cast[si].name)}${kind === "think" ? " · thinking" : " · says"}</b>${esc(line)}</div>` : ""}</div>
+    <div class="sc-cast">${sc.cast.map(p => `<div class="sc-person ${p.id === speaker ? "on" : ""} ${p.tone}">${PERSON(p.tone)}<div class="sc-name"><b>${esc(p.name)}</b><span>${esc(p.role)}</span></div></div>`).join("")}</div></div></div>`;
+    if (b.cap) h += `<div class="sc-cap"><span class="sc-narr">Narrator</span>${esc(b.cap)}</div>`;
     if (b.pause) {
-      h += `<div class="sc-pause"><b>${esc(b.prompt)}</b><p class="muted" style="font-size:.85rem;margin:2px 0 8px">Pick the question you'd ask. Each level is a real option; see how the room responds.</p>${b.options.map(o => `<button class="sc-opt ${pick === o.lv ? "on" : ""}" data-act="scpick" data-d="${id}" data-v="${o.lv}"><span class="tag">L${o.lv} ${LEVELS[o.lv].name}</span><span>${esc(o.q)}</span></button>`).join("")}
-      ${pick != null ? `<div class="note" style="margin-top:8px">${esc(b.options.find(x => x.lv === pick).note)}</div>` : ""}</div>`;
+      h += `<div class="sc-pause"><b>${esc(b.prompt)}</b><p class="muted" style="font-size:.85rem;margin:2px 0 8px">Pick the question you'd ask. Each choice plays out differently, and you can come back and try the others.</p>${b.options.map(o => `<button class="sc-opt ${pick === o.lv ? "on" : ""}" data-act="scpick" data-d="${id}" data-v="${o.lv}"><span class="tag">L${o.lv} ${LEVELS[o.lv].name}</span><span>${esc(o.q)}<small>${esc(o.note)}</small></span></button>`).join("")}</div>`;
     }
   }
-  const dots = sc.beats.map((x, i) => `<i class="${i === step ? "on" : i < step ? "done" : ""} ${x.pause ? "p" : ""}"></i>`).join("");
+  const pi = scenePauseIdx(sc);
+  const dots = path.map((x, i) => `<i class="${i === step ? "on" : i < step ? "done" : ""} ${i === pi ? "p" : ""}"></i>`).join("");
+  const nextLabel = b.intro ? "Start the scene →" : blockedPick ? "Pick a question" : blockedAct ? `Tap ${esc(sc.product)} first` : b.pause ? "See how it plays out →" : "Next →";
   h += `<div class="sc-ctrl"><button class="btn sm" data-act="scstep" data-d="${id}" data-v="-1" ${step === 0 ? "disabled" : ""}>← Back</button><div class="sc-dots" aria-hidden="true">${dots}</div>
-  ${b.end ? `<button class="btn sm primary" data-act="screplay" data-d="${id}">↺ Replay</button>` : `<button class="btn sm primary" data-act="scstep" data-d="${id}" data-v="1" ${blocked ? "disabled" : ""}>${blocked ? "Pick a question" : b.pause ? "See how it plays out →" : "Next →"}</button>`}</div>`;
+  ${b.end ? `<button class="btn sm" data-act="screplay" data-d="${id}">↺ Replay from the start</button>` : `<button class="btn sm primary ${blockedPick || blockedAct ? "" : "pulse"}" data-act="scstep" data-d="${id}" data-v="1" ${blockedPick || blockedAct ? "disabled" : ""}>${nextLabel}</button>`}</div>`;
   if (step > 0 && !b.end) h += `<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="btn ghost sm" data-act="screplay" data-d="${id}">↺ Start over</button></div>`;
   return h + `</div>`;
 }
+function sceneFocus(id) { const f = document.getElementById("scene-" + id); if (f) f.focus({ preventScroll: true }); }
+function sceneCountUp(id) {
+  const el = document.querySelector(`#scene-${id} .sc-count[data-to]`); if (!el || el.dataset.done) return;
+  const to = Number(el.dataset.to); let n = 1; el.dataset.done = "1"; el.textContent = "1";
+  const t = setInterval(() => { n++; if (!document.body.contains(el) || n > to) { clearInterval(t); return; } el.textContent = String(n); }, 110);
+}
 function sceneMove(id, delta) {
-  const sc = D[id].scene, n = sc.beats.length, cur = sceneStep[id] || 0;
-  if (delta > 0 && sc.beats[cur].pause && scenePick[id] == null) return;
+  const sc = D[id].scene, path = scenePath(sc, scenePick[id]), n = path.length, cur = Math.min(sceneStep[id] || 0, n - 1), b = path[cur];
+  if (delta > 0 && ((b.pause && scenePick[id] == null) || (b.action && actState(id, b.action.aid) !== "done"))) return;
   const next = Math.max(0, Math.min(n - 1, cur + delta)); sceneStep[id] = next;
-  if (sc.beats[next].end) { const prev = S.scenes[id] || {}; S.scenes[id] = { done: true, at: new Date().toISOString(), views: (prev.views || 0) + 1, picks: (prev.picks || []).concat(scenePick[id] != null ? [scenePick[id]] : []).slice(-20) }; save(); }
+  if (path[next].end && delta > 0) { const prev = S.scenes[id] || {}; S.scenes[id] = { done: true, at: new Date().toISOString(), views: (prev.views || 0) + 1, picks: (prev.picks || []).concat(scenePick[id] != null ? [scenePick[id]] : []).slice(-20) }; save(); }
+}
+function sceneAfterRender(id) { sceneFocus(id); sceneCountUp(id); }
+function sceneAct_(id, aid) {
+  const a = sceneAct[id] || (sceneAct[id] = {}); if (a[aid]) return;
+  a[aid] = "typing"; render(); sceneAfterRender(id);
+  setTimeout(() => { a[aid] = "done"; render(); sceneAfterRender(id); }, 1000);
 }
 function keyQsHTML(d) {
   if (!d.keyQs.length || typeof d.keyQs[0] === "string") return `<ul class="keyqs">${d.keyQs.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`;
@@ -976,10 +1016,12 @@ document.addEventListener("click", async e => {
     lockAnswer(id, qi, v, el.dataset.v); render();
   }
   else if (a === "qmiss") { recordMiss(el.dataset.d, el.dataset.q, el.dataset.v); render(); if (el.dataset.v === "term") toast("Added to today's flashcards"); }
+  else if (a === "scstep") { const id = el.dataset.d; sceneMove(id, Number(el.dataset.v)); render(); sceneAfterRender(id); }
+  else if (a === "scpick") { const id = el.dataset.d; scenePick[id] = Number(el.dataset.v); render(); sceneAfterRender(id); }
+  else if (a === "scact") { sceneAct_(el.dataset.d, el.dataset.aid); }
+  else if (a === "sctry") { const id = el.dataset.d, sc = D[id].scene; delete scenePick[id]; sceneStep[id] = scenePauseIdx(sc); for (const b of sc.beats[scenePauseIdx(sc)].options.flatMap(o => o.branch)) if (b.action && sceneAct[id]) delete sceneAct[id][b.action.aid]; render(); sceneAfterRender(id); }
+  else if (a === "screplay") { const id = el.dataset.d; sceneStep[id] = 0; delete scenePick[id]; delete sceneAct[id]; render(); sceneAfterRender(id); const f = document.getElementById("scene-" + id); if (f) f.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   else if (a === "jump") { const t = document.getElementById(el.dataset.t); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
-  else if (a === "scstep") { sceneMove(el.dataset.d, Number(el.dataset.v)); render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) f.focus({ preventScroll: true }); }
-  else if (a === "scpick") { scenePick[el.dataset.d] = Number(el.dataset.v); render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) f.focus({ preventScroll: true }); }
-  else if (a === "screplay") { sceneStep[el.dataset.d] = 0; delete scenePick[el.dataset.d]; render(); const f = document.getElementById("scene-" + el.dataset.d); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ behavior: "smooth", block: "nearest" }); } }
   else if (a === "qreview") {
     e.preventDefault(); const id = el.dataset.d; modTab[id] = "learn"; render();
     const t = document.getElementById(`sec-${id}-${el.dataset.sec}`); if (t) { t.scrollIntoView({ behavior: "smooth", block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 2200); }
@@ -1047,7 +1089,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("keydown", e => {
   const scn = e.target.closest && e.target.closest(".scene");
-  if (scn && (e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target === scn) { e.preventDefault(); const id = scn.id.slice(6); sceneMove(id, e.key === "ArrowRight" ? 1 : -1); render(); const f = document.getElementById(scn.id); if (f) f.focus({ preventScroll: true }); }
+  if (scn && (e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target === scn) { e.preventDefault(); const id = scn.id.slice(6); sceneMove(id, e.key === "ArrowRight" ? 1 : -1); render(); sceneAfterRender(id); }
   if (e.target.id === "rp-in" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const b = document.querySelector('[data-act="rpsend"]'); if (b && !b.disabled) b.click(); }
   if (e.target.classList && e.target.classList.contains("card") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); cardFlip = !cardFlip; render(); }
 });

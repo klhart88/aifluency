@@ -49,33 +49,59 @@ DOMAINS.push({
 </ol>
 <p>When someone proposes fine-tuning to "make it know our policies," the fluent response is to ask why RAG would not work first.</p>` }
   ],
-  // "In practice" scene (phase 5). Beats are stepped through with Back / Next; one beat is the pause point.
-  // A beat's screen carries forward until another beat sets one.
+  // "In practice" scene (v2, 1 Dec pilot feedback). Steps: intro card -> shared beats -> pause -> the chosen
+  // level's own branch -> end card. Action beats wait for a tap on PolicyPal before Next unlocks.
   scene: {
     title: "Ten perfect answers",
-    setting: "Sprint review. The team has built an HR policy assistant for 4,000 employees.",
+    product: "PolicyPal",
+    intro: "PolicyPal is an HR assistant that will answer leave and benefits questions for 4,000 employees. Today the team shows it at sprint review. Watch what happens, and at one point you'll choose what to ask.",
     cast: [
       { id: "priya", name: "Priya", role: "HR director, sponsor", tone: "c1" },
       { id: "marcus", name: "Marcus", role: "Developer", tone: "c2" },
       { id: "you", name: "You", role: "Risk & governance", tone: "c3" }
     ],
     beats: [
-      { cap: "Sprint review. The team has built an HR policy assistant that will answer leave and benefits questions for 4,000 employees.", screen: { idle: "PolicyPal: ask me about HR policies" } },
-      { who: "marcus", say: "Ask it anything about our leave policy. I've lined up ten questions.", screen: { q: "How many weeks of parental leave do I get?", a: "Full-time employees get 16 weeks of paid parental leave, starting from the birth or placement date." } },
-      { cap: "Question after question, the answers come back clear and correct.", screen: { tally: "10 of 10 answered correctly" } },
-      { who: "priya", say: "That's flawless. Let's roll it out to everyone next week." },
+      { intro: true },
+      { who: "marcus", say: "PolicyPal is ready. Go ahead, ask it something about our leave policy. I've lined up ten questions.",
+        action: { aid: "ask1", label: "Ask PolicyPal", q: "How many weeks of parental leave do I get?", a: "Full-time employees get 16 weeks of paid parental leave, starting from the birth or placement date." } },
+      { cap: "Marcus works through the rest of his ten questions. Every answer comes back clear and correct.", screen: { tally: 10, label: "of 10 answered correctly" } },
+      { who: "priya", say: "That's flawless. Let's roll it out to all 4,000 employees next week." },
       { who: "you", think: "Everyone's nodding. Ten good answers... but what do they actually prove?" },
       { pause: true, prompt: "What would you ask here?", options: [
-        { lv: 1, q: "Does it look things up, or answer from what it learned in training?", who: "marcus", reply: "It reads the policy documents when you ask. That's how it knows our numbers.", note: "A good start: now you know where the answers come from. It doesn't yet test whether ten answers are enough to launch." },
-        { lv: 2, q: "Will the same question give the same answer every time, and how are we testing for that?", who: "marcus", reply: "Not word for word... and honestly, the testing is these ten.", note: "This surfaces the two real issues: answers vary, and ten questions isn't testing. The L3 question turns that into a decision about what 'done' means." },
-        { lv: 3, q: "What's the test set, and what pass rate counts as done?", who: "marcus", reply: "Right now, the test set is the ten I picked.", note: "This names what's missing and asks the room to define 'done' before launch. The scene continues with this question." }
+        { lv: 1, q: "Does it look things up, or answer from what it learned in training?",
+          note: "Finds out where the answers come from.",
+          outcome: "Your L1 question found where the answers come from, which is useful. But nobody tested whether ten answers proved it was ready, so employees found the gap instead.",
+          branch: [
+            { who: "marcus", say: "It reads the policy documents when you ask. That's how it knows our numbers." },
+            { who: "priya", say: "So it reads our own documents. Then it's accurate. Let's launch next week." },
+            { cap: "PolicyPal launches. Three weeks later, an employee asks something nobody tested.",
+              action: { aid: "late", label: "Show the employee's question", q: "Is my parental leave paid?", a: "You're entitled to 16 weeks of parental leave." } },
+            { who: "priya", say: "HR has 40 tickets from people who think their leave is unpaid. How did testing miss this?" },
+            { who: "marcus", say: "We only ever tested the ten questions I picked." }
+          ] },
+        { lv: 2, q: "Will the same question give the same answer every time, and how are we testing for that?",
+          note: "Surfaces that answers vary and that ten questions isn't testing.",
+          outcome: "Your L2 question surfaced the real issues: answers vary, and ten questions isn't testing. But without a test set and a pass rate, \"more testing\" had no finish line.",
+          branch: [
+            { who: "marcus", say: "Not word for word... and honestly, the testing is these ten." },
+            { who: "priya", say: "But it's mostly right, isn't it? Let's do a bit more testing, then launch." },
+            { who: "marcus", say: "Sure. I'll try a few more questions this week." },
+            { cap: "\"A bit more testing\" has no finish line. Two weeks later the team is still debating whether it's ready, and launch slips again." },
+            { who: "priya", say: "Is it ready or not? I need a yes or a no." }
+          ] },
+        { lv: 3, q: "What's the test set, and what pass rate counts as done?",
+          note: "Names what's missing and asks the room to define \"done\" before launch.",
+          outcome: "Your L3 question turned a demo into a decision: a defined test set, and a pass rate agreed before launch.",
+          branch: [
+            { who: "marcus", say: "Right now, the test set is the ten I picked. Let me run the first one again.",
+              action: { aid: "rerun", rerun: true, label: "Run the same question again", a: "You're entitled to 16 weeks of parental leave." } },
+            { cap: "Same question, second run. This time the answer drops \"paid\" and the start date." },
+            { who: "priya", say: "Huh. Both sound right. Which one will people get?" },
+            { who: "you", say: "Either one. It can vary. Let's have HR pull 150 real questions employees ask, score every answer, and agree that 95% must be fully correct before we launch." },
+            { who: "priya", say: "So, two more weeks?" },
+            { who: "you", say: "Two weeks to know it's right for 4,000 people, instead of finding out from them." }
+          ] }
       ] },
-      { who: "you", say: "What's the test set, and what pass rate counts as done?" },
-      { who: "marcus", say: "Well... the ten I picked. Let me run the first one again.", screen: { split: ["Full-time employees get 16 weeks of paid parental leave, starting from the birth or placement date.", "You're entitled to 16 weeks of parental leave."] }, cap: "Same question, second run. This time the answer drops \"paid\" and the start date." },
-      { who: "priya", say: "Huh. Both sound right. Which one will people get?" },
-      { who: "you", say: "Either one. It can vary. Let's have HR pull 150 real questions employees ask, score every answer, and agree that 95% must be fully correct before we launch." },
-      { who: "priya", say: "So, two more weeks?" },
-      { who: "you", say: "Two weeks to know it's right for 4,000 people, instead of finding out from them." },
       { end: true, takeaway: "Ten good answers is a demo, not evidence. Because LLM output is non-deterministic, quality is measured over a representative test set, scored repeatedly, against a pass threshold agreed before launch.", terms: ["Non-deterministic", "Representative test set", "Pass threshold"], sec: 1 }
     ]
   },
