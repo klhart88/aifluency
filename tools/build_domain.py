@@ -33,3 +33,17 @@ def build(path, quiz, keyqs, scene, primer_add=None, terms_add=None, note=""):
         c = c[:i1] + extra + c[i1:]
     open(path, "w", encoding="utf-8").write(c)
     print("built", path)
+
+def Q(id, lv, q, opts, a, term, defn, sec, why, card=None, twin=None):
+    """One leveled question. twin = {"q", "opts", "a", "why"} for a plain-language twin."""
+    d = {"id": id, "lv": lv, "q": q, "opts": opts, "a": a, "term": term, "def": defn, "sec": sec}
+    if card: d["card"] = card
+    d["why"] = why
+    if twin: d["twin"] = twin
+    return d
+
+def T(q, opts, a, why):
+    return {"q": q, "opts": opts, "a": a, "why": why}
+
+def K(lv, when, q, sec):
+    return {"lv": lv, "when": when, "q": q, "sec": sec}

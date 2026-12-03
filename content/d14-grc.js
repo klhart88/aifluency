@@ -43,12 +43,224 @@ DOMAINS.push({
 <li>Submitter rework rate (a signal of unclear questions)</li>
 </ul>` }
   ],
+  // "In practice" scene (v2 template).
+  scene: {
+    "title": "Forty-seven questions",
+    "product": "GRC platform",
+    "idle": "GRC platform: AI intake (draft)",
+    "intro": "Your team is adding AI exposure scoping to the GRC platform's intake workflow. Today is the sprint review of the draft questionnaire. Watch what happens, and at one point you'll choose what to ask.",
+    "cast": [
+      {
+        "id": "olivia",
+        "name": "Olivia",
+        "role": "Fraud & Risk director",
+        "tone": "c1"
+      },
+      {
+        "id": "tariq",
+        "name": "Tariq",
+        "role": "GRC platform admin",
+        "tone": "c2"
+      },
+      {
+        "id": "you",
+        "name": "You",
+        "role": "GRC product owner",
+        "tone": "c3"
+      }
+    ],
+    "beats": [
+      {
+        "intro": true
+      },
+      {
+        "who": "olivia",
+        "say": "Cyber, Privacy and Legal have each sent their AI questions. Let's add all of them, so we're covered."
+      },
+      {
+        "who": "tariq",
+        "say": "Here's the draft with everything in.",
+        "action": {
+          "aid": "draft",
+          "label": "Show the draft questionnaire",
+          "note": true,
+          "a": "Draft AI section: 47 questions. Duplicates: 11. Written in technical terms: 19. Questions that change the routing or the score: 9. \"I don't know\" option: none."
+        }
+      },
+      {
+        "who": "tariq",
+        "say": "Submitters already take 40 minutes on the current form."
+      },
+      {
+        "who": "you",
+        "think": "Forty-seven questions, and only nine change anything."
+      },
+      {
+        "pause": true,
+        "prompt": "What would you ask here?",
+        "options": [
+          {
+            "lv": 1,
+            "q": "Who asked for each of these questions?",
+            "note": "Finds out who owns each question.",
+            "outcome": "Your L1 question found the owners, but not what each question was for. Every question stayed, and bloat made the data worse and let risky apps slip through.",
+            "branch": [
+              {
+                "who": "tariq",
+                "say": "Cyber, Privacy and Legal, roughly a third each."
+              },
+              {
+                "who": "olivia",
+                "say": "Then they all stay. Each team needs its questions."
+              },
+              {
+                "cap": "All 47 questions go live. A month later, the product metrics come in.",
+                "action": {
+                  "aid": "m1",
+                  "label": "Show the first-month metrics",
+                  "note": true,
+                  "a": "First month: intake cycle time up from 6 to 14 days. Submitter rework rate 38%. 61% of AI questions answered \"No\", the fastest way through. Cyber AI testing requests: 2 (about 15 expected)."
+                }
+              },
+              {
+                "who": "olivia",
+                "say": "More questions, worse data, and the risky apps are slipping past Cyber."
+              }
+            ]
+          },
+          {
+            "lv": 2,
+            "q": "Can we rewrite the questions in plain language, and add an \"I don't know\" option?",
+            "note": "Fixes how the questions read.",
+            "outcome": "Your L2 question made the questions answerable, which helped. But without asking what decision each one drives, the form stayed long and \"I don't know\" swamped the specialists.",
+            "branch": [
+              {
+                "who": "tariq",
+                "say": "I can do that this sprint. All 47, in plain language, each with \"I don't know\"."
+              },
+              {
+                "cap": "The rewritten form goes live. Answers get more honest, and every \"I don't know\" routes to a specialist."
+              },
+              {
+                "cap": "A month later, the product metrics come in.",
+                "action": {
+                  "aid": "m2",
+                  "label": "Show the first-month metrics",
+                  "note": true,
+                  "a": "First month: cycle time 11 days. Rework rate 20%. Specialist queue: 140 open \"I don't know\" follow-ups. Questions that change any decision: still 9 of 47."
+                }
+              },
+              {
+                "who": "olivia",
+                "say": "Clearer, but still long, and the specialists are drowning."
+              }
+            ]
+          },
+          {
+            "lv": 3,
+            "q": "What decision does each question drive? Can we keep the ones that change routing or the score, map them to the scoping dimensions, and route key answers like autonomy, grounding or \"I don't know\" to Cyber?",
+            "note": "Designs for decision value and routing.",
+            "outcome": "Your L3 question designed for decision value: a short form where every question changes routing or the score, and the right apps reach Cyber.",
+            "branch": [
+              {
+                "who": "tariq",
+                "say": "That gets us to 14 questions, each tied to a routing rule or a score weight.",
+                "action": {
+                  "aid": "v2",
+                  "label": "Show the revised design",
+                  "note": true,
+                  "a": "Revised AI section: 14 plain-language questions across 7 scoping dimensions. Routing: autonomy = yes, grounding = yes, or \"I don't know\" sends the request to Cyber AI review. Score weights approved by Olivia. Specialist-only questions move to follow-ups that run only when routed."
+                }
+              },
+              {
+                "who": "olivia",
+                "say": "A shorter form, and the right apps reach Cyber."
+              },
+              {
+                "who": "you",
+                "say": "And we'll track cycle time by tier, the rework rate, and the share of risk records with linked Cyber evidence."
+              },
+              {
+                "who": "tariq",
+                "say": "Cyber, Privacy and Legal still get their questions, just only when they matter."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "end": true,
+        "takeaway": "A GRC platform is a data model plus workflows. Every question has a cost, so ask what decision each answer drives. Keep the questions that change routing or scoring, write them so submitters can answer, and measure cycle time, rework and linked evidence.",
+        "terms": [
+          "Questionnaire bloat",
+          "Conditional routing",
+          "Risk scoring model"
+        ],
+        "sec": 2
+      }
+    ]
+  },
   keyQs: [
-    "What decision does each intake question drive?",
-    "Which answers trigger which specialist reviews?",
-    "How does evidence from systems outside the platform link to the risk record?",
-    "Who owns the risk scoring model and approves changes to it?",
-    "What will the platform tell leadership that they can't see today?"
+    {
+      "lv": 1,
+      "when": "A new intake question is proposed",
+      "q": "What decision does this answer drive?",
+      "sec": 2
+    },
+    {
+      "lv": 1,
+      "when": "A risk comes up in discussion",
+      "q": "Is it in the risk register, and linked to its controls?",
+      "sec": 0
+    },
+    {
+      "lv": 1,
+      "when": "Leadership wants visibility of AI risk",
+      "q": "Which KRIs would show AI risk rising?",
+      "sec": 1
+    },
+    {
+      "lv": 2,
+      "when": "You're designing the intake workflow",
+      "q": "Which answers trigger which specialist reviews?",
+      "sec": 1
+    },
+    {
+      "lv": 2,
+      "when": "Two teams classify AI differently",
+      "q": "Can we agree one shared AI taxonomy?",
+      "sec": 2
+    },
+    {
+      "lv": 2,
+      "when": "Submitters struggle with the form",
+      "q": "What is our rework rate telling us about unclear questions?",
+      "sec": 3
+    },
+    {
+      "lv": 3,
+      "when": "Evidence lives in another team's system",
+      "q": "How does it link back to the risk record?",
+      "sec": 1
+    },
+    {
+      "lv": 3,
+      "when": "Someone proposes a scoring change",
+      "q": "Who owns the risk scoring model and approves changes to it?",
+      "sec": 1
+    },
+    {
+      "lv": 3,
+      "when": "A team needs to launch before its review ends",
+      "q": "Is there a tracked exception with an owner, compensating controls and an expiry date?",
+      "sec": 0
+    },
+    {
+      "lv": 3,
+      "when": "You're presenting the platform to leadership",
+      "q": "What will it show leadership that they can't see today?",
+      "sec": 3
+    }
   ],
   cando: {
     1: ["I can name the core objects a GRC platform manages.", "I can define KRI, risk register and control library."],
@@ -56,11 +268,230 @@ DOMAINS.push({
     3: ["I can write user stories and acceptance criteria for a GRC workflow change.", "I can spot questionnaire bloat and redesign for decision value."],
     4: ["I can own a GRC product roadmap balancing stakeholders, evidence and usability.", "I can define product metrics that show governance is working and fast."]
   },
+  // Leveled bank (built 3 Dec 2026, no user review). 4 per level; pass a level with 3 of 4. Twins show only after a miss.
   quiz: [
-    { q: "What gives a GRC platform most of its value?", opts: ["Its color scheme", "Relationships linking vendors, apps, risks, controls and evidence", "Number of questions", "Email notifications"], a: 1, why: "Traceability across objects enables reporting and audit." },
-    { q: "Conditional routing in an intake workflow means:", opts: ["Random assignment", "Specific answers automatically trigger specific reviews", "Routing by email", "Skipping reviews"], a: 1, why: "Answers such as 'can take actions' route the request to Cyber AI testing." },
-    { q: "A good check for whether a question belongs in the questionnaire:", opts: ["Does a vendor like it?", "What decision or routing does the answer drive?", "Is it long?", "Did another company use it?"], a: 1, why: "Questions should earn their place by driving decisions." },
-    { q: "Cyber's AI testing lives outside the GRC platform. What's the key design need?", opts: ["Move Cyber into the platform immediately", "A reliable link from the risk record to Cyber's testing outcome and evidence", "Ignore testing", "Duplicate Cyber's framework"], a: 1, why: "Integration or reference preserves Cyber ownership while enabling traceability." }
+    {
+      "id": "d14-1a",
+      "lv": 1,
+      "q": "What is a KRI (key risk indicator)?",
+      "opts": [
+        "A sales performance target",
+        "A metric that signals rising risk, reported to leadership",
+        "A single entry in the risk register",
+        "The result of a control test"
+      ],
+      "a": 1,
+      "term": "KRI",
+      "def": "Key risk indicator: a metric that signals rising risk, reported to leadership.",
+      "sec": 1,
+      "card": "KRI",
+      "why": "KPIs track performance; KRIs give early warning that risk is growing.",
+      "twin": {
+        "q": "Leadership's dashboard shows \"AI apps without completed scoping: 18%, up from 9%\" as an early warning. What kind of measure is that?",
+        "opts": [
+          "A sales target",
+          "A control description",
+          "An audit opinion",
+          "An indicator that risk is rising"
+        ],
+        "a": 3,
+        "why": "An early-warning metric for growing risk is a key risk indicator."
+      }
+    },
+    {
+      "id": "d14-1b",
+      "lv": 1,
+      "q": "What is conditional routing in an intake workflow?",
+      "opts": [
+        "Specific answers automatically trigger specific reviews",
+        "Assigning reviewers at random",
+        "Sending requests around by email",
+        "Skipping reviews for urgent requests"
+      ],
+      "a": 0,
+      "term": "Conditional routing",
+      "def": "Workflow rules where specific answers automatically trigger specific reviews.",
+      "sec": 1,
+      "card": "Conditional routing",
+      "why": "For example, an answer saying the AI can take actions routes the request to Cyber AI testing, with no manual triage.",
+      "twin": {
+        "q": "On an intake form, answering \"Yes\" to \"Can the AI change records or send messages?\" automatically sends the request to Cyber's AI testing team. What is that feature?",
+        "opts": [
+          "Random reviewer assignment",
+          "Answers automatically triggering the right review",
+          "An email reminder",
+          "A reporting dashboard"
+        ],
+        "a": 1,
+        "why": "Answers that trigger the right review automatically are conditional routing."
+      }
+    },
+    {
+      "id": "d14-1c",
+      "lv": 1,
+      "q": "In a GRC platform, what is a control library?",
+      "opts": [
+        "A list of software licenses",
+        "The company's policy documents",
+        "A catalog of controls that risks are mapped to",
+        "A shelf of published standards"
+      ],
+      "a": 2,
+      "term": "Control library",
+      "def": "A catalog of controls that risks map to, with their tests and evidence.",
+      "sec": 0,
+      "card": "Control library",
+      "why": "Risks live in the risk register; controls live in the control library. The links between them are where the value is."
+    },
+    {
+      "id": "d14-1d",
+      "lv": 1,
+      "q": "What is questionnaire bloat?",
+      "opts": [
+        "Questionnaires with very large file sizes",
+        "Questionnaires with too few questions",
+        "Sending questionnaires to too many vendors",
+        "Questionnaires growing with questions that don't drive any decision, costing submitter time and data quality"
+      ],
+      "a": 3,
+      "term": "Questionnaire bloat",
+      "def": "Questionnaires growing with questions that don't drive decisions, costing time and data quality.",
+      "sec": 2,
+      "card": "Questionnaire bloat",
+      "why": "Every question has a cost. Questions that don't change routing, scoring or a decision should go."
+    },
+    {
+      "id": "d14-2a",
+      "lv": 2,
+      "q": "Why is most of a GRC platform's value in the relationships between its objects?",
+      "opts": [
+        "Linking vendors, apps, risks, controls and evidence gives the traceability that reporting and audit depend on",
+        "Relationships make the interface look better",
+        "More objects cost more",
+        "Relationships replace the need for controls"
+      ],
+      "a": 0,
+      "term": "GRC",
+      "def": "Governance, risk and compliance: the platforms and practices for managing them as one system.",
+      "sec": 0,
+      "card": "GRC",
+      "why": "\"This vendor, these apps, these risks, these controls, this evidence\" is a chain an auditor can follow. Isolated records can't give that."
+    },
+    {
+      "id": "d14-2b",
+      "lv": 2,
+      "q": "Why is \"what decision does this answer drive?\" a good test for an intake question?",
+      "opts": [
+        "It always makes forms shorter",
+        "Regulators require it",
+        "Questions should earn their place by changing routing, scoring or a decision; otherwise they cost time and lower data quality",
+        "It removes every optional question"
+      ],
+      "a": 2,
+      "term": "Questionnaire bloat",
+      "def": "Questionnaires growing with questions that don't drive decisions, costing time and data quality.",
+      "sec": 2,
+      "card": "Questionnaire bloat",
+      "why": "A question that changes nothing still costs submitter time, and tired submitters answer the important questions worse."
+    },
+    {
+      "id": "d14-2c",
+      "lv": 2,
+      "q": "Why should Fraud/Risk and Cyber share one AI classification?",
+      "opts": [
+        "To save on licenses",
+        "Competing definitions cause gaps and duplicate reviews; one shared taxonomy keeps routing and reporting consistent",
+        "Because Cyber owns all definitions",
+        "Taxonomies are optional anyway"
+      ],
+      "a": 1,
+      "term": "Shared AI taxonomy",
+      "def": "One AI classification owned jointly by the functions that route and report on AI.",
+      "sec": 2,
+      "why": "If one team's \"embedded AI\" is another's \"no AI\", requests fall between them. A shared taxonomy closes that gap."
+    },
+    {
+      "id": "d14-2d",
+      "lv": 2,
+      "q": "Why is the submitter rework rate a useful metric for a GRC product?",
+      "opts": [
+        "It measures reviewer speed",
+        "It counts vendors",
+        "It shows budget spend",
+        "A high rate signals unclear questions that submitters answer wrongly or incompletely"
+      ],
+      "a": 3,
+      "term": "GRC product metrics",
+      "def": "Cycle time by tier, scoping completion, change-triggered reassessments, overdue items, linked evidence and rework rate.",
+      "sec": 3,
+      "why": "Rework means the form didn't get a good answer the first time, usually because the question wasn't clear."
+    },
+    {
+      "id": "d14-3a",
+      "lv": 3,
+      "q": "Cyber's AI testing results live in its own tool, outside the GRC platform. What's the key design need?",
+      "opts": [
+        "Move Cyber's work into the GRC platform immediately",
+        "A reliable link from the risk record to Cyber's test outcome and evidence",
+        "Ignore testing results in the risk record",
+        "Copy Cyber's whole framework into the platform"
+      ],
+      "a": 1,
+      "term": "Integration (GRC)",
+      "def": "Linking the GRC platform to procurement, the CMDB, ticketing and other teams' tools, so evidence connects to the risk record.",
+      "sec": 1,
+      "why": "Linking preserves Cyber's ownership of its process while giving the risk record its evidence. Forced migration and duplication both create friction."
+    },
+    {
+      "id": "d14-3b",
+      "lv": 3,
+      "q": "Which is the strongest user story for capturing AI grounding scope at intake?",
+      "opts": [
+        "Add a grounding field to the form",
+        "Make intake better for AI",
+        "As a developer, I want a new database table",
+        "As a risk analyst, I need AI grounding scope captured at intake so I can route to Cyber testing, with acceptance criteria tied to evidence"
+      ],
+      "a": 3,
+      "term": "User story (GRC)",
+      "def": "A backlog item written in the user's language: who needs what, and why, with testable acceptance criteria.",
+      "sec": 2,
+      "why": "It names the user, the need and the purpose, and its acceptance criteria can be tested against evidence."
+    },
+    {
+      "id": "d14-3c",
+      "lv": 3,
+      "q": "A business team asks to launch an AI feature before its review finishes. How should the GRC platform handle it?",
+      "opts": [
+        "As a tracked exception, with an owner, compensating controls and an expiry date",
+        "Approve it informally by email",
+        "Reject every waiver request",
+        "Let it launch with no record"
+      ],
+      "a": 0,
+      "term": "Exception / waiver",
+      "def": "An approved, time-limited departure from a requirement, with an owner, compensating controls and an expiry date.",
+      "sec": 0,
+      "card": "Exception / waiver",
+      "why": "Exceptions happen. Tracking them with owners and expiry dates stops temporary from becoming permanent."
+    },
+    {
+      "id": "d14-3d",
+      "lv": 3,
+      "q": "Three different people have tweaked the risk scoring model this quarter, and the tier counts keep shifting. What's missing?",
+      "opts": [
+        "More scoring weights",
+        "A new GRC platform",
+        "Ownership and change control: a named owner who approves scoring changes, with versioned rules",
+        "Fewer tiers"
+      ],
+      "a": 2,
+      "term": "Risk scoring model",
+      "def": "The rules that turn intake answers into an inherent risk score and a tier.",
+      "sec": 1,
+      "card": "Risk scoring model",
+      "why": "The scoring model decides review depth for everything. Changes need an owner, approval and version history, like any other control."
+    }
   ],
   scenarios: [
     { title: "Write the first epic", setup: "You're asked to draft the first epic for AI exposure scoping in the LogicGate implementation, preserving Cyber's ownership of technical AI governance.", ask: "Draft the epic, two or three stories and acceptance criteria.", points: [
