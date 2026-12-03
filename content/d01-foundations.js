@@ -54,6 +54,7 @@ DOMAINS.push({
   scene: {
     title: "Ten perfect answers",
     product: "PolicyPal",
+    idle: "PolicyPal: ask me about HR policies",
     intro: "PolicyPal is an HR assistant that will answer leave and benefits questions for 4,000 employees. Today the team shows it at sprint review. Watch what happens, and at one point you'll choose what to ask.",
     cast: [
       { id: "priya", name: "Priya", role: "HR director, sponsor", tone: "c1" },

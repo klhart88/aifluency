@@ -262,7 +262,7 @@ function addDays(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.ge
 
 // ---------- State ----------
 function defaultState() {
-  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [], qcards: [], scenes: {},
+  return { v: 2, baseline: {}, cando: {}, quiz: {}, practice: {}, cards: {}, debriefs: [], answers: [], qcards: [], scenes: {}, flags: [],
     applied: { weeks: {}, gates: {}, stake: {}, findings: APPLIED.findingsSeed.map(f => ({ ...f })), exposure: {} },
     lens: "all", updated: 0 };
 }
@@ -448,6 +448,25 @@ function quizLevelPanel(id) {
   return `<div class="lvsum"><div><div class="eyebrow">Your level from this quiz</div><div class="lvbig">${lv ? `L${lv} ${LEVELS[lv].name}` : "Not yet L1"}</div><p class="muted" style="font-size:.82rem;margin:0">${cmp} Based on your latest answer to each question.</p></div><div class="lvcells">${per.map(cell).join("")}</div></div>`;
 }
 
+// ---------- Flags: the learner marks a question or scene step that felt off ----------
+const FLAG = { open: null, draft: "" };
+function flagKey(kind, dom, ref) { return kind + ":" + dom + ":" + ref; }
+function isFlagged(key) { return (S.flags || []).some(f => f.key === key); }
+function flagUI(key, label) {
+  if (isFlagged(key)) return `<p class="flag-done">\u2691 Flagged. It's saved with your data, so it'll be in your next export.</p>`;
+  if (FLAG.open !== key) return `<button class="flag-link" data-act="flagopen" data-k="${esc(key)}">\u2691 ${esc(label)}</button>`;
+  return `<div class="flag-box"><label class="muted" for="flag-note">What felt off? (optional)</label><textarea id="flag-note" rows="2" placeholder="e.g. two answers seem right, unclear wording, slow step\u2026">${esc(FLAG.draft)}</textarea>
+  <div class="row"><button class="btn sm primary" data-act="flagsave" data-k="${esc(key)}">Save flag</button><button class="btn sm ghost" data-act="flagcancel">Cancel</button></div></div>`;
+}
+function saveFlag(key) {
+  const [kind, dom, ...rest] = key.split(":"), ref = rest.join(":"), note = (document.getElementById("flag-note") || {}).value || FLAG.draft || "";
+  let context = "";
+  if (kind === "q") { const d = D[dom]; try { context = quizItem(d, ref.replace(/^.*?#/, "")).q; } catch (e) {} }
+  if (kind === "scene") { const d = D[dom], path = scenePath(d.scene, scenePick[dom]), b = path[Number(ref)] || {}; context = b.say || b.think || b.cap || b.prompt || b.takeaway || (b.intro ? "Intro card" : ""); }
+  S.flags = (S.flags || []).filter(f => f.key !== key).concat([{ key, kind, dom, ref, note: note.trim(), context: String(context).slice(0, 200), at: new Date().toISOString() }]);
+  FLAG.open = null; FLAG.draft = ""; save(); toast("Flag saved");
+}
+
 // ---------- Your data: export and start fresh ----------
 const DATA = { armed: false, exportJSON: "", busy: false, msg: "" };
 async function readDoc(name) {
@@ -481,6 +500,7 @@ async function startFresh() {
   for (const k in quizSel) delete quizSel[k];
   for (const k in quizAttempt) delete quizAttempt[k];
   for (const o of [quizPend, quizConf, quizMiss, sceneStep, scenePick, sceneAct]) for (const k in o) delete o[k];
+  FLAG.open = null; FLAG.draft = "";
   syncQuizCards();
   for (const k in modTab) delete modTab[k];
   cardQueue = null; cardIdx = 0; cardFlip = false;
@@ -491,6 +511,11 @@ async function startFresh() {
   DATA.armed = false; DATA.busy = false; DATA.exportJSON = ""; DATA.msg = "Done. Everything is cleared and you're starting fresh.";
   render(); toast("Starting fresh");
 }
+function flagsPanel() {
+  const fl = S.flags || [];
+  if (!fl.length) return `<div class="panel"><h2>Your flags</h2><p class="muted">None yet. When a question or scene step feels off, tap \u2691 Flag. Flags are included in your export.</p></div>`;
+  return `<div class="panel"><h2>Your flags (${fl.length})</h2><p class="muted">These are included in your export.</p><ul class="flag-list">${fl.slice().reverse().map(f => `<li><span class="tag">${esc(D[f.dom] ? D[f.dom].code : f.dom)} \u00b7 ${f.kind === "q" ? "Question" : "Scene step " + (Number(f.ref) + 1)}</span><span>${esc(f.context || "")}${f.note ? `<small>Your note: ${esc(f.note)}</small>` : ""}</span><button class="btn ghost sm" data-act="flagdel" data-k="${esc(f.key)}">Remove</button></li>`).join("")}</ul></div>`;
+}
 function viewData() {
   const n = S.answers.length;
   let h = `<div class="page-head"><div class="eyebrow">Your data</div><h1>Back up or start fresh</h1><p>Your progress is private to you. Export a backup at any time, or clear everything to start over.</p></div>
@@ -500,6 +525,7 @@ function viewData() {
   ${DATA.exportJSON ? `<textarea id="data-json" readonly style="min-height:140px;font-family:var(--mono, monospace);font-size:.78rem">${esc(DATA.exportJSON)}</textarea>` : ""}</div>
   <div class="panel"><h2>Start fresh</h2><p class="muted">Clears your baseline, can-do checks, quiz scores and answer log, practice and role-play results, flashcard progress, applied-track checklists and your Field notes casebook. This can't be undone, so export first if you want a copy.</p>
   <div class="row">${DATA.armed ? `<button class="btn primary" data-act="fresh" ${DATA.busy ? "disabled" : ""}>Yes, clear everything</button><button class="btn ghost" data-act="freshcancel">Cancel</button>` : `<button class="btn" data-act="fresh">Start fresh…</button>`}</div></div>`;
+  h += flagsPanel();
   return h;
 }
 
@@ -670,16 +696,18 @@ function sceneScreen(d, path, step) {
     if (b.screen) scr = b.screen;
     if (b.action) {
       const st = actState(id, b.action.aid), done = st === "done" || i < step, act = b.action;
-      if (act.rerun) scr = done ? { split: [lastA, act.a] } : st === "typing" ? { split: [lastA, null] } : { q: lastQ, a: lastA, tap: act };
+      if (act.note) scr = done ? { doc: act.a } : st === "typing" ? { doc: null } : { empty: true, tap: act };
+      else if (act.rerun) scr = done ? { split: [lastA, act.a] } : st === "typing" ? { split: [lastA, null] } : { q: lastQ, a: lastA, tap: act };
       else scr = done ? { q: act.q, a: act.a } : st === "typing" ? { q: act.q, typing: true } : { empty: true, tap: act };
-      if (done && !act.rerun) { lastQ = act.q; lastA = act.a; }
+      if (done && !act.rerun && !act.note) { lastQ = act.q; lastA = act.a; }
     }
   }
   if (!scr) scr = { idle: true };
   const tapBtn = t => `<button class="btn primary sc-tap pulse" data-act="scact" data-d="${id}" data-aid="${t.aid}">${esc(t.label)}${t.q ? `<small>“${esc(t.q)}”</small>` : ""}</button>`;
   let body = "";
-  if (scr.idle) body = `<div class="sc-idle">${esc(sc.product)}: ask me about HR policies</div>`;
-  else if (scr.empty) body = `<div class="sc-idle">${esc(sc.product)} is waiting for a question.</div>${tapBtn(scr.tap)}`;
+  if (scr.idle) body = `<div class="sc-idle">${esc(typeof scr.idle === "string" ? scr.idle : (sc.idle || sc.product))}</div>`;
+  else if (scr.empty) body = `<div class="sc-idle">${esc(scr.tap.note ? (sc.idle || sc.product) : sc.product + " is waiting for a question.")}</div>${tapBtn(scr.tap)}`;
+  else if ("doc" in scr) body = scr.doc == null ? `<div class="sc-doc sc-typing"><i></i><i></i><i></i></div>` : `<div class="sc-doc">${esc(scr.doc)}</div>`;
   else if (scr.tally) body = `<div class="sc-tally"><span class="sc-check">✓</span><span><b class="sc-count" ${path[step].screen === scr ? `data-to="${scr.tally}"` : ""}>${scr.tally}</b> ${esc(scr.label)}</span></div>`;
   else if (scr.split) body = `<div class="sc-split">${scr.split.map((t, i) => `<div><span class="eyebrow">Run ${i + 1}</span>${t == null ? `<div class="sc-msg bot sc-typing"><i></i><i></i><i></i></div>` : `<div class="sc-msg bot">${esc(t)}</div>`}</div>`).join("")}</div>`;
   else { body = `<div class="sc-msg user">${esc(scr.q)}</div>${scr.typing ? `<div class="sc-msg bot sc-typing"><i></i><i></i><i></i></div>` : `<div class="sc-msg bot">${esc(scr.a)}</div>`}`; if (scr.tap) body += tapBtn(scr.tap); }
@@ -718,7 +746,7 @@ function sceneHTML(d) {
   const nextLabel = b.intro ? "Start the scene →" : blockedPick ? "Pick a question" : blockedAct ? `Tap ${esc(sc.product)} first` : b.pause ? "See how it plays out →" : "Next →";
   h += `<div class="sc-ctrl"><button class="btn sm" data-act="scstep" data-d="${id}" data-v="-1" ${step === 0 ? "disabled" : ""}>← Back</button><div class="sc-dots" aria-hidden="true">${dots}</div>
   ${b.end ? `<button class="btn sm" data-act="screplay" data-d="${id}">↺ Replay from the start</button>` : `<button class="btn sm primary ${blockedPick || blockedAct ? "" : "pulse"}" data-act="scstep" data-d="${id}" data-v="1" ${blockedPick || blockedAct ? "disabled" : ""}>${nextLabel}</button>`}</div>`;
-  if (step > 0 && !b.end) h += `<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="btn ghost sm" data-act="screplay" data-d="${id}">↺ Start over</button></div>`;
+  h += `<div class="row sc-foot">${flagUI(flagKey("scene", id, String(step)), "Flag this step")}${step > 0 && !b.end ? `<button class="btn ghost sm" data-act="screplay" data-d="${id}">\u21BA Start over</button>` : ""}</div>`;
   return h + `</div>`;
 }
 function sceneFocus(id) { const f = document.getElementById("scene-" + id); if (f) f.focus({ preventScroll: true }); }
@@ -783,7 +811,7 @@ function viewModule(id) {
       const q = quizItem(d, k), s = sel[k], pv = pend[k];
       let x = `<div class="q ${q.isTwin ? "twin" : ""}" id="q-${id}-${k}">${label ? `<span class="eyebrow">${label}</span>` : ""}<b>${num}. ${esc(q.q)}</b>${q.opts.map((o, j) => { let cls = ""; if (s != null) { if (j === q.a) cls = "right"; else if (j === s) cls = "wrong"; } else if (j === pv) cls = "picked"; return `<button class="opt ${cls}" data-act="qa" data-d="${id}" data-q="${k}" data-v="${j}" ${s != null ? "disabled" : ""}><span class="k">${"ABCD"[j]}</span><span>${esc(o)}</span></button>`; }).join("")}`;
       if (s == null && pv != null) x += `<div class="confrow"><span class="muted">How sure are you?</span>${CONF.map(([c, l]) => `<button class="btn sm" data-act="qconf" data-d="${id}" data-q="${k}" data-v="${c}">${l}</button>`).join("")}</div>`;
-      if (s != null) x += quizFeedback(d, q, k, s, conf[k], miss[k]);
+      if (s != null) x += quizFeedback(d, q, k, s, conf[k], miss[k]) + flagUI(flagKey("q", id, q.id + "#" + k), "Flag this question");
       return x + `</div>`;
     };
     let n = 0, lastL = null;
@@ -1045,6 +1073,10 @@ document.addEventListener("click", async e => {
   else if (a === "scact") { sceneAct_(el.dataset.d, el.dataset.aid); }
   else if (a === "sctry") { const id = el.dataset.d, sc = D[id].scene; delete scenePick[id]; sceneStep[id] = scenePauseIdx(sc); for (const b of sc.beats[scenePauseIdx(sc)].options.flatMap(o => o.branch)) if (b.action && sceneAct[id]) delete sceneAct[id][b.action.aid]; render(); sceneAfterRender(id); }
   else if (a === "screplay") { const id = el.dataset.d; sceneStep[id] = 0; delete scenePick[id]; delete sceneAct[id]; render(); sceneAfterRender(id); const f = document.getElementById("scene-" + id); if (f) f.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  else if (a === "flagopen") { FLAG.open = el.dataset.k; FLAG.draft = ""; render(); const t = document.getElementById("flag-note"); if (t) t.focus({ preventScroll: true }); }
+  else if (a === "flagcancel") { FLAG.open = null; FLAG.draft = ""; render(); }
+  else if (a === "flagsave") { saveFlag(el.dataset.k); render(); }
+  else if (a === "flagdel") { S.flags = (S.flags || []).filter(f => f.key !== el.dataset.k); save(); render(); }
   else if (a === "jump") { const t = document.getElementById(el.dataset.t); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
   else if (a === "qreview") {
     e.preventDefault(); const id = el.dataset.d; modTab[id] = "learn"; render();
@@ -1111,6 +1143,8 @@ document.addEventListener("input", e => {
   else if (a === "rpdraft") { RP.draft = el.value; }
   else if (a === "gq") { glossQ = el.value; $("#glist").innerHTML = glossList(); }
 });
+// flagdraft-listener: remember the note while the box is open
+document.addEventListener("input", e => { if (e.target && e.target.id === "flag-note") FLAG.draft = e.target.value; });
 document.addEventListener("keydown", e => {
   const scn = e.target.closest && e.target.closest(".scene");
   if (scn && (e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target === scn) { e.preventDefault(); const id = scn.id.slice(6); sceneMove(id, e.key === "ArrowRight" ? 1 : -1); render(); sceneAfterRender(id); }
