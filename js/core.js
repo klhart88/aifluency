@@ -26,4 +26,4 @@ const MAXL = 3;
 const DOMAINS = [];
 
 // Shown in the sidebar footer so the learner can confirm which version loaded. Bump with the ?v= tags in index.html.
-const APP_BUILD = "2 Dec 2026 (a)";
+const APP_BUILD = "3 Dec 2026 (a)";

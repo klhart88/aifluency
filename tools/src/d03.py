@@ -1,0 +1,167 @@
+import sys; sys.path.insert(0, "/home/claude/trainer/tools")
+from build_domain import build
+
+def Q(id, lv, q, opts, a, term, defn, sec, why, card=None, twin=None):
+    d = {"id": id, "lv": lv, "q": q, "opts": opts, "a": a, "term": term, "def": defn, "sec": sec}
+    if card: d["card"] = card
+    d["why"] = why
+    if twin: d["twin"] = twin
+    return d
+
+quiz = [
+  Q("d03-1a", 1, "What is an AI agent?",
+    ["A chatbot with a persona and a set of instructions",
+     "A system where the model decides its own next steps in a loop, using tools to pursue a goal",
+     "Any AI feature that automates part of a business process",
+     "A model that has been fine-tuned for one specific job"], 1,
+    "Agent", "A system where a model decides its own next steps in a loop, using tools to pursue a goal.", 0,
+    "The defining feature is who decides the next step: in an agent, the model does. A chatbot with instructions is often marketed as an agent, but it doesn't choose or take actions.",
+    card="Agent",
+    twin={"q": "A system is given a goal: \"resolve this billing dispute\". It looks up the account, then checks past invoices, then drafts a credit, choosing each step itself based on what it finds. What's distinctive about how it works?",
+          "opts": ["A person designed every step in advance", "The AI decides each next step itself, based on what it finds", "It only answers questions and never does anything", "It follows a decision tree written by the vendor"], "a": 1,
+          "why": "Choosing its own next step from what it observes is exactly what makes a system an agent."}),
+  Q("d03-1b", 1, "What is MCP (Model Context Protocol)?",
+    ["An open standard for connecting AI applications to tools and data through MCP servers",
+     "A Microsoft cloud platform for hosting models",
+     "A protocol for agents to discover and delegate tasks to other agents",
+     "A compliance framework for model risk management"], 0,
+    "MCP (Model Context Protocol)", "An open standard for connecting AI applications to tools and data through MCP servers.", 2,
+    "The third option is A2A (Agent2Agent), a different protocol. MCP connects an AI app to tools and data, like a universal adapter.",
+    card="MCP (Model Context Protocol)",
+    twin={"q": "Your AI assistant needs to read your ticketing system and your calendar. Instead of custom code for each, both systems offer the same standard plug-in that any AI app can connect to. What is that plug-in approach?",
+          "opts": ["A firewall rule between the systems", "A universal adapter between AI apps and the tools and data they use", "A way to retrain the model on your data", "A nightly backup of both systems"], "a": 1,
+          "why": "A single standard way to plug AI apps into tools and data is what MCP provides."}),
+  Q("d03-1c", 1, "In the anatomy of an agent, which part defines its authority: what it is actually able to do?",
+    ["The model", "Its instructions", "The tools it is allowed to call", "Its memory"], 2,
+    "Tool use / function calling", "The model requesting that the host system run a defined function or API. The tools an agent can call define its authority.", 1,
+    "Instructions say what it should do; tools decide what it can do. That's why the tool list is the first thing to review.",
+    card="Tool use / function calling"),
+  Q("d03-1d", 1, "What is \"agent washing\"?",
+    ["Clearing an agent's memory between tasks", "Testing an agent in a sandbox before release", "Retiring an agent that's no longer used", "Marketing a simple chatbot or automation as an autonomous agent"], 3,
+    "Agent washing", "Marketing a simple chatbot or automation as an autonomous agent.", 4,
+    "Many \"agents\" are chatbots with instructions and attached documents. The label promises autonomy the product may not have, and hides the risk if it does.",
+    card="Agent washing"),
+
+  Q("d03-2a", 2, "Why is a workflow usually easier to audit than an agent?",
+    ["Workflows use smaller, simpler models", "A person designed the steps in advance, so every run follows a known path you can test and trace", "Agents don't keep any logs", "Workflows never call a model"], 1,
+    "Workflow (AI)", "A predefined sequence of steps in which a model is called at fixed points.", 0,
+    "Predictability comes from the fixed path, not the model size. An agent picks its own path each time, which makes it flexible but harder to test.",
+    card="Workflow (AI)"),
+  Q("d03-2b", 2, "Why does an agent's authority matter more than its intelligence?",
+    ["Smarter models are always safer", "Intelligence can't be measured", "Authority is set by the vendor and can't be changed",
+     "What it can do (write, send, refund, delete) decides how much harm a mistake causes: a brilliant read-only agent is lower risk than a mediocre one that can issue refunds"], 3,
+    "Authority (agent)", "What an agent is able to do, defined by the tools and permissions it has.", 1,
+    "Every agent makes mistakes. Its authority sets how far a mistake can reach."),
+  Q("d03-2c", 2, "A team says, \"The prompt tells the agent never to approve refunds over $500.\" Why isn't that enough?",
+    ["A prompt is a request the model can misread or ignore; a hard limit belongs in code and permissions", "Prompts expire at the end of each session", "$500 is too high a limit", "Prompts can't contain numbers"], 0,
+    "Hard limit", "A limit enforced in code and permissions, such as a payment cap, rather than only stated in the prompt.", 3,
+    "A prompt is a request; a permission is a control. If the payment system allows any amount, the $500 rule is only a suggestion.",
+    card="Hard limit"),
+  Q("d03-2d", 2, "What's the difference between approve-before-act and review-after-act oversight?",
+    ["They're the same thing", "Approve-before-act is for internal agents; review-after-act is for vendor agents",
+     "Approve-before-act: a person approves before the agent acts, for consequential or irreversible actions. Review-after-act: the agent acts and a person samples later, for reversible, low-impact actions",
+     "Review-after-act is the stricter of the two"], 2,
+    "Human-in-the-loop (HITL)", "A required human checkpoint at defined points in an AI process.", 3,
+    "Match the checkpoint to the consequence: irreversible or costly actions get approval first; reversible, low-impact ones can be sampled afterwards.",
+    card="Human-in-the-loop (HITL)"),
+
+  Q("d03-3a", 3, "A vendor demos an \"autonomous AI agent\" for supplier onboarding. In the demo it answers questions about the onboarding policy from attached documents. It never updates a system or sends anything. What's the most revealing question?",
+    ["Which model powers it?", "What tools can it call, and can it write, send or change anything, or only read?", "How many other customers use it?", "Can it be fine-tuned on our policies?"], 1,
+    "Agent washing", "Marketing a simple chatbot or automation as an autonomous agent.", 4,
+    "What you saw was a chatbot over documents. Asking about tools and write access shows whether it's really an agent, and what risk you'd be taking on if it is.",
+    card="Agent washing"),
+  Q("d03-3b", 3, "An agent will process supplier invoices and pay small ones automatically. The team plans to put \"never pay more than $10,000\" in the prompt. What's the right design?",
+    ["Review a sample of payments monthly and keep the limit in the prompt", "No checkpoint is needed if the agent tests as accurate", "Have the agent email a weekly summary of payments",
+     "Enforce the $10,000 cap in the payment system's permissions, and require approval before any payment above a lower threshold"], 3,
+    "Hard limit", "A limit enforced in code and permissions rather than only stated in the prompt.", 3,
+    "Payments are hard to reverse, so they need both an enforced cap and a human approval step above a set amount. Summaries and samples come too late.",
+    card="Hard limit"),
+  Q("d03-3c", 3, "A developer connects an internal agent to three community-built MCP servers found online, so it can reach Jira, Slack and the shared drive. What's the first concern?",
+    ["Each MCP server is new third-party software with access to those systems: who vetted it, and what permissions does it run with?", "The agent may get slower", "MCP only works with Anthropic models", "Slack doesn't allow AI connections"], 0,
+    "MCP (Model Context Protocol)", "An open standard for connecting AI applications to tools and data through MCP servers.", 2,
+    "Every MCP server is a new piece of software supply chain. Community servers with access to Jira, Slack and files need the same vetting as any other vendor code.",
+    card="MCP (Model Context Protocol)"),
+  Q("d03-3d", 3, "An AI agent that answers employee IT tickets can also reset passwords. It runs under a shared admin account. What's the most important question?",
+    ["How quickly does it resolve tickets?", "Which model provider is behind it?", "Whose permissions does it act with, and can it do things the requesting employee couldn't?", "Does it have a friendly persona?"], 2,
+    "Agent identity", "Whose credentials an agent uses when it acts on systems and data.", 1,
+    "Under a shared admin account, a cleverly worded ticket could get the agent to do admin-level things for anyone. Identity sets the real boundary.",
+    card="Agent identity"),
+]
+
+keyqs = [
+  {"lv": 1, "when": "Someone calls a product an \"agent\"", "q": "Is that an agent or a workflow? Who decides the next step?", "sec": 0},
+  {"lv": 1, "when": "A demo shows an AI assistant doing a task", "q": "What tools can it call?", "sec": 1},
+  {"lv": 1, "when": "Someone mentions MCP", "q": "What does that MCP server connect it to?", "sec": 2},
+  {"lv": 2, "when": "An agent will touch real systems", "q": "What can it read, and what can it actually do?", "sec": 1},
+  {"lv": 2, "when": "Someone says \"it won't go over $500\"", "q": "Is that limit enforced in code and permissions, or only in the prompt?", "sec": 3},
+  {"lv": 2, "when": "A process is being automated with AI", "q": "Does this need an agent, or would a fixed workflow do? Why?", "sec": 0},
+  {"lv": 3, "when": "An agent will take consequential or irreversible actions", "q": "Where's the human checkpoint: approve before act, review after, or exception only?", "sec": 3},
+  {"lv": 3, "when": "An agent connects to internal systems", "q": "Whose permissions does it run under, and how do we stop it if something goes wrong?", "sec": 1},
+  {"lv": 3, "when": "A team adds MCP servers or connectors", "q": "Which servers, who vetted them, and what can each one reach?", "sec": 2},
+  {"lv": 3, "when": "A vendor pitches an \"autonomous agent\"", "q": "Can it write, send, buy or delete, or only read? Does it choose its own steps? Where does a human approve?", "sec": 4},
+]
+
+scene = {
+  "title": "The refund agent",
+  "product": "ResolveBot",
+  "idle": "ResolveBot: billing disputes, handled",
+  "intro": "ResolveBot is an AI agent your Scrum team built to handle customer billing disputes. Today is its go-live readiness review. Watch what happens, and at one point you'll choose what to ask.",
+  "cast": [
+    {"id": "leah", "name": "Leah", "role": "Customer service director", "tone": "c1"},
+    {"id": "omar", "name": "Omar", "role": "Engineering lead", "tone": "c2"},
+    {"id": "you", "name": "You", "role": "Risk & governance", "tone": "c3"},
+  ],
+  "beats": [
+    {"intro": True},
+    {"who": "omar", "say": "ResolveBot reads the customer's account, checks their invoices and decides what to do. Send it a test dispute.",
+     "action": {"aid": "dispute", "label": "Send a test dispute", "q": "I was charged twice for my March subscription.", "a": "I found a duplicate charge of $89 on March 3. I've refunded $89 to your card. It will appear in 3 to 5 days."}},
+    {"cap": "ResolveBot didn't just answer. It issued a real refund in the test system, choosing every step itself."},
+    {"who": "leah", "say": "That's exactly what we want. Disputes sorted in seconds. Let's switch it on for all customers Monday."},
+    {"who": "omar", "say": "And don't worry: the prompt tells it never to refund more than $500."},
+    {"who": "you", "think": "It's not just answering, it's acting. So what's actually stopping it?"},
+    {"pause": True, "prompt": "What would you ask here?", "options": [
+      {"lv": 1, "q": "Is ResolveBot an agent or a workflow?",
+       "note": "Names what kind of system it is.",
+       "outcome": "Your L1 question named it an agent, but not what it could do. The $500 limit lived only in the prompt, and the payment system allowed any amount.",
+       "branch": [
+         {"who": "omar", "say": "An agent. It decides its own steps."},
+         {"who": "leah", "say": "Great, an agent. That was the plan. Monday it is."},
+         {"cap": "Two weeks after go-live, a customer sends a long, confusing message about several accounts.",
+          "action": {"aid": "incident", "label": "Show the incident report", "note": True, "a": "Incident: ResolveBot refunded $4,200 across three accounts for one customer after a misleading message. The $500 limit was in the prompt only; the payment API allowed any amount."}},
+         {"who": "leah", "say": "The prompt said $500. How did it refund $4,200?"},
+         {"who": "omar", "say": "Nothing in the payment system stopped it. The prompt was a request, not a limit."},
+       ]},
+      {"lv": 2, "q": "What can it actually do, and is the $500 limit enforced anywhere besides the prompt?",
+       "note": "Separates what it can do from what it's told to do.",
+       "outcome": "Your L2 question got the limit enforced in code, which matters. But nobody set a human checkpoint or a way to stop it, so smaller mistakes ran unchecked.",
+       "branch": [
+         {"who": "omar", "say": "It can issue refunds through the payment API. The limit's only in the prompt for now."},
+         {"who": "omar", "say": "I'll add a hard $500 cap in the payment API before Monday."},
+         {"cap": "The cap ships. But every refund under $500 still goes out with nobody checking, and nobody has decided how to stop it.",
+          "action": {"aid": "week1", "label": "Show week-one numbers", "note": True, "a": "Week 1: 1,140 refunds issued, $96,000 in total. No sample reviewed. 8% were later found to be repeat refunds for disputes already resolved."}},
+         {"who": "leah", "say": "We've been refunding people twice, and nobody noticed for a week."},
+       ]},
+      {"lv": 3, "q": "Whose permissions does it act with, where's the human checkpoint, and how do we stop it if something goes wrong?",
+       "note": "Covers authority, oversight and a kill switch together.",
+       "outcome": "Your L3 question turned \"it's an agent\" into real controls: limited authority, an enforced cap, a human checkpoint, and a way to stop it.",
+       "branch": [
+         {"who": "omar", "say": "It uses a service account with full payment access. No approval step, and no off switch short of a redeploy."},
+         {"who": "you", "say": "Then let's give it its own identity limited to refunds, a $500 cap in the payment system, approval before anything over $200, a weekly sample below that, and a kill switch Leah's team can flip."},
+         {"who": "leah", "say": "Does that push Monday back?"},
+         {"who": "omar", "say": "Two days. The cap and the switch are configuration, and the agent console already has an approval queue."},
+         {"who": "you", "say": "Two days to launch with real controls, instead of a polite request in the prompt."},
+       ]},
+    ]},
+    {"end": True, "takeaway": "Authority matters more than intelligence. A prompt is a request; a permission is a control. Before an agent acts, know what it can do, whose identity it uses, where a human approves, and how to stop it.",
+     "terms": ["Agent", "Hard limit", "Kill switch"], "sec": 3},
+  ],
+}
+
+primer_add = {
+  3: "<p><b>Have a way to stop it.</b> Any agent that can act also needs a kill switch: a fast way for the business to halt it without waiting for a code change or redeploy.</p>",
+}
+terms_add = [
+  {"t": "Hard limit", "d": "A limit enforced in code and permissions, such as a payment cap, rather than only stated in the prompt."},
+  {"t": "Agent identity", "d": "Whose credentials an agent uses when it acts on systems and data. It sets the real boundary of what the agent can reach."},
+]
+build("/home/claude/trainer/content/d03-agents.js", quiz, keyqs, scene, primer_add, terms_add, note="built 3 Dec 2026, no user review")
