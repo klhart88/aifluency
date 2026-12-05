@@ -15,6 +15,8 @@ load('js/core.js'); fs.readdirSync(path.join(root, 'content')).filter(f => /^d\d
       const p = await b.newPage({ viewport: { width: vw, height: 950 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
       await p.goto(`file://${root}/index.html#m-${id}`); await p.waitForTimeout(400);
       const S = `#scene-${id}`, out = [];
+      const st0 = await p.$$eval(`#kq-${id} .kq-group .eyebrow`, x => x.map(e => e.textContent));
+      if (st0[0] !== 'Your next level: focus here' || st0.slice(1).some(t => t !== 'Later')) fail++, out.push('KQ: status at level 0 ' + st0.join(' / '));
       const next = () => p.click(`${S} [data-act="scstep"][data-v="1"]`);
       const label = () => p.$eval(`${S} [data-act="scstep"][data-v="1"]`, e => e.textContent.trim()).catch(() => 'none');
       const shot = async n => { if (tag !== 'desktop' && !n.startsWith('end')) return; const el = await p.$(S); await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await el.screenshot({ path: `/home/claude/scratch/${id}-${tag}-${n}.png` }); };
@@ -36,8 +38,29 @@ load('js/core.js'); fs.readdirSync(path.join(root, 'content')).filter(f => /^d\d
       const lvl = await p.$eval('.lvbig', e => e.textContent);
       await p.click('[data-act="mtab"][data-v="learn"]');
       const kq = await p.$$eval('.kq-cue li', x => x.length);
-      if (errs.length || seen !== 3 || !twinShown || !lvl.startsWith('L3') || kq !== d.keyQs.length) fail++;
-      console.log(`${d.code} ${tag}: endings seen ${seen}/3 | twin ${twinShown ? 'ok' : 'MISSING'} | level "${lvl}" | fluent qs ${kq}/${d.keyQs.length} | ${errs.length ? 'ERRORS ' + errs.join('; ') : 'no errors'} ${out.join(' ')}`);
+      // Fluent-question reveal checks (situation first; per-card Reveal/Hide; Show all / Hide all acts on every card).
+      const K = `#kq-${id}`, n = d.keyQs.length, kqf = [];
+      const asks = () => p.$$eval(`${K} .kq-ask`, x => x.length), allLbl = () => p.$eval(`${K} [data-act="kqall"]`, e => e.textContent.trim());
+      const card = i => `${K} [data-act="kq"][data-i="${i}"]`, focusOn = sel => p.$eval(sel, e => e === document.activeElement).catch(() => false);
+      const kqCheck = (ok, msg) => { if (!ok) kqf.push(msg); };
+      const st = await p.$$eval(`${K} .kq-group`, g => g.map(x => x.querySelector('.tag').textContent.slice(0, 2) + ':' + x.querySelector('.eyebrow').textContent));
+      kqCheck(st.map(x => x.slice(0, 2)).join() === [...new Set(d.keyQs.map(x => 'L' + x.lv))].sort().join(), 'group order ' + st.join(' / '));
+      kqCheck(st.every(x => x.endsWith('You hold ' + x.slice(0, 2))), 'status at L3 ' + st.join(' / '));
+      kqCheck(await asks() === 0 && !(await p.$(`${K} .kq-link`)), 'questions visible on load');
+      await p.click(card(0)); kqCheck(await asks() === 1 && await focusOn(card(0)), 'reveal one');
+      await p.click(card(0)); kqCheck(await asks() === 0 && await focusOn(card(0)), 'hide one');
+      await p.click(card(1)); await p.click(`${K} [data-act="kqall"]`); kqCheck(await asks() === n && await allLbl() === 'Hide all questions', 'show all');
+      await p.click(`${K} [data-act="kqall"]`); kqCheck(await asks() === 0 && await allLbl() === 'Show all questions', 'hide all (incl. card opened alone)');
+      await p.click(`${K} [data-act="kqall"]`); await p.click(card(2)); kqCheck(await asks() === n - 1 && await allLbl() === 'Show all questions', 'all open, hide one');
+      await p.click(card(2)); kqCheck(await allLbl() === 'Hide all questions', 'reopen last card');
+      for (let i = 0; i < n; i++) await p.click(card(i));
+      kqCheck(await asks() === 0, 'hide each card one by one');
+      for (let i = 0; i < n; i++) await p.click(card(i));
+      kqCheck(await allLbl() === 'Hide all questions', 'open each one by one switches to Hide all');
+      await p.click(`${K} [data-act="kqall"]`);
+      if (kqf.length) out.push('KQ: ' + kqf.join('; '));
+      if (errs.length || seen !== 3 || !twinShown || !lvl.startsWith('L3') || kq !== d.keyQs.length || kqf.length) fail++;
+      console.log(`${d.code} ${tag}: endings seen ${seen}/3 | twin ${twinShown ? 'ok' : 'MISSING'} | level "${lvl}" | fluent qs ${kq}/${d.keyQs.length} | reveal ${kqf.length ? 'FAIL' : 'ok'} | ${errs.length ? 'ERRORS ' + errs.join('; ') : 'no errors'} ${out.join(' ')}`);
       await p.close();
     }
   }

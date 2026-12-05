@@ -316,9 +316,15 @@ details[open]{padding-bottom:12px}
 .onpage-step small{color:var(--ink3);font-size:.74rem}
 .onpage-arrow{color:var(--ink3)}
 #primer-foundations,[id^="primer-"],[id^="kq-"],.scene{scroll-margin-top:16px}
-.kq-cue li{display:flex;flex-direction:column;gap:2px;padding:6px 0}
-.kq-sit{font-size:.84rem;color:var(--ink2)}
-.kq-ask{font-weight:600}
+.kq-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+.kq-intro{font-size:.86rem;margin:0}
+.kq-head .btn{flex-shrink:0}
+.keyqs.kq-cue li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0;background:none;border-radius:0;border-top:1px solid var(--line)}
+.keyqs.kq-cue li:first-child{border-top:0}
+.kq-who{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+.kq-sit{font-size:.92rem;color:var(--ink)}
+.kq-ask{display:block;font-weight:600;border-left:3px solid var(--l3);padding-left:10px}
+.kq-actions{gap:10px}
 .kq-link{font-size:.78rem}
 .side-foot .build{font-size:.72rem;color:var(--ink3);margin-top:4px}
 

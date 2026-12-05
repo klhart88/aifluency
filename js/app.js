@@ -23,7 +23,7 @@ function viewGuide() {
 
   <div class="panel"><h2>Inside a module: the five tabs</h2>
   <div class="tbl"><table><thead><tr><th>Tab</th><th>What to do</th><th>Time</th></tr></thead><tbody>
-  <tr><td><b>Learn</b></td><td>Read the primer and the "questions fluent people ask". These questions are the ones to use in real meetings.</td><td>20–40 min</td></tr>
+  <tr><td><b>Learn</b></td><td>Read the primer, then try the "questions fluent people ask": decide what you'd ask before revealing each one. These questions are the ones to use in real meetings.</td><td>20–40 min</td></tr>
   <tr><td><b>Can-do</b></td><td>Check each statement you could genuinely demonstrate. Your level is the highest level where <i>every</i> statement is checked. Start with L1 and L2; leave L3 until you've done the practice.</td><td>5 min</td></tr>
   <tr><td><b>Quiz</b></td><td>Pick an answer, then say how sure you are to lock it in. The explanation starts with a plain definition of the key term. If you miss one, say whether you didn't know the term (it goes into today's flashcards) or chose wrong (you get a link to the right primer section). Retake any time; your best score is kept.</td><td>5 min</td></tr>
   <tr><td><b>Practice</b></td><td><b>Explain it back</b>: write a concept in your own words and get it graded. <b>Scenario drill</b>: answer a realistic situation, then get feedback or reveal the key points. <b>Decode the pitch</b>: translate a vendor claim.</td><td>20–30 min</td></tr>
@@ -674,12 +674,14 @@ function viewPath() {
 const modTab = {};
 const quizSel = {};
 const LV_HOWTO = {
-  learn: "Step 1 of 5. Read the primer, step through the In practice scene, then note the questions fluent people ask. Your level in this domain comes from the quiz.",
+  learn: "Step 1 of 5. Read the primer, step through the In practice scene, then try the questions fluent people ask: decide what you'd ask before revealing each one. Your level in this domain comes from the quiz.",
   cando: "Step 2 of 5. A reflection checklist. These statements don't set your level; the quiz does. Use them to spot what you'd still struggle to do in a real conversation.",
   quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Pass a level with 3 of its 4 questions, at that level and every level below. Retake any time; your latest answers count."
 };
 // ---------- "In practice" scenes (v2: intro card, tap-to-act, branches per level) ----------
 const sceneStep = {}, scenePick = {}, sceneAct = {};
+// Session-only reveal state for "Questions fluent people ask" cards: key "<domain id>:<index in d.keyQs>". Not saved or synced.
+const kqOpen = {};
 const PERSON = tone => `<svg viewBox="0 0 64 64" aria-hidden="true" class="sc-fig ${tone}"><circle cx="32" cy="22" r="12"/><path d="M10 60c0-13 10-21 22-21s22 8 22 21z"/></svg>`;
 function scenePauseIdx(sc) { return sc.beats.findIndex(x => x.pause); }
 function scenePath(sc, pick) {
@@ -769,25 +771,34 @@ function sceneAct_(id, aid) {
 }
 function keyQsHTML(d) {
   if (!d.keyQs.length || typeof d.keyQs[0] === "string") return `<ul class="keyqs">${d.keyQs.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`;
-  const cur = level(d.id), useNow = Math.min(MAXL, Math.max(1, cur));
-  const nextL = cur >= MAXL ? null : (cur === 0 ? 2 : cur + 1);
-  const order = [useNow].concat(nextL && nextL !== useNow ? [nextL] : []).concat([1, 2, 3].filter(L => L !== useNow && L !== nextL));
-  const label = L => L === useNow ? "Use these now" : L === nextL ? "Where you're headed" : (L < useNow ? "Foundations you've covered" : "Later");
-  return order.map(L => { const qs = d.keyQs.filter(x => x.lv === L); if (!qs.length) return "";
-    return `<div class="kq-group ${L === useNow ? "now" : ""}"><div class="row"><span class="tag">L${L} ${LEVELS[L].name}</span><span class="eyebrow">${label(L)}</span></div><ul class="keyqs kq-cue">${qs.map(x => `<li><span class="kq-sit">${esc(x.when)} →</span><span class="kq-ask">“${esc(x.q)}”</span>${x.sec != null && d.primer[x.sec] ? `<a class="kq-link" href="#" data-act="qreview" data-d="${d.id}" data-sec="${x.sec}">Primer: ${esc(d.primer[x.sec].h)}</a>` : ""}</li>`).join("")}</ul></div>`; }).join("");
+  const id = d.id, cur = level(id), isOpen = i => !!kqOpen[id + ":" + i];
+  const allOpen = d.keyQs.every((_, i) => isOpen(i));
+  const status = L => L <= cur ? `You hold L${L}` : L === cur + 1 ? "Your next level: focus here" : "Later";
+  let h = `<div class="kq-head"><p class="muted kq-intro">Each card is a moment you'll meet in real conversations. Decide what you would ask, then reveal the recommended question to compare. Groups run L1 to L3; the one marked for your next level is where to focus.</p><button class="btn sm" data-act="kqall" data-d="${id}" aria-pressed="${allOpen}">${allOpen ? "Hide all questions" : "Show all questions"}</button></div>`;
+  for (let L = 1; L <= MAXL; L++) {
+    const list = d.keyQs.map((x, i) => [x, i]).filter(([x]) => x.lv === L); if (!list.length) continue;
+    h += `<div class="kq-group ${L === cur + 1 ? "now" : ""}"><div class="row"><span class="tag">L${L} ${LEVELS[L].name}</span><span class="eyebrow">${status(L)}</span></div><ul class="keyqs kq-cue">${list.map(([x, i]) => {
+      const who = x.who ? `<span class="kq-who">${esc(x.who)}</span>` : "", sit = `<span class="kq-sit">${esc(x.when)}</span>`;
+      if (!isOpen(i)) return `<li>${who}${sit}<button class="btn sm kq-reveal" data-act="kq" data-d="${id}" data-i="${i}" aria-expanded="false">What would you ask? Reveal</button></li>`;
+      const primer = x.sec != null && d.primer[x.sec] ? `<a class="kq-link" href="#" data-act="qreview" data-d="${id}" data-sec="${x.sec}">Primer: ${esc(d.primer[x.sec].h)}</a>` : "";
+      return `<li>${who}${sit}<span class="kq-ask">“${esc(x.q)}”</span><span class="row kq-actions">${primer}<button class="btn sm ghost kq-hide" data-act="kq" data-d="${id}" data-i="${i}" aria-expanded="true">Hide</button></span></li>`;
+    }).join("")}</ul></div>`;
+  }
+  return h;
 }
+function kqFocus(sel) { const f = document.querySelector(sel); if (f) f.focus({ preventScroll: true }); }
 function viewModule(id) {
   const d = D[id]; if (!d) return viewHome();
   const tab = modTab[id] || "learn";
   const lvd = isLeveled(d);
   const tabs = lvd ? [["learn", "1 Learn"], ["cando", "2 Reflect"], ["quiz", "3 Quiz (you: L" + level(id) + ")"], ["practice", "4 Practice"], ["terms", "5 Terms"]]
     : [["learn", "1 Learn"], ["cando", "2 Can-do (you: L" + level(id) + ")"], ["quiz", "3 Quiz"], ["practice", "4 Practice"], ["terms", "5 Terms"]];
-  const howto = { learn: "Step 1 of 5. Read the primer, then note the questions fluent people ask. Next, rate yourself on the Can-do tab.", cando: "Step 2 of 5. Check each statement you could genuinely demonstrate. Your level is the highest level where every statement is checked.", quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Retake any time; your best score is kept.", practice: "Step 4 of 5. Write your answer first, then get Claude's feedback or reveal the key points. These drills are the evidence for L3.", terms: "Step 5 of 5. These terms are already in your flashcard deck." };
+  const howto = { learn: "Step 1 of 5. Read the primer, then try the questions fluent people ask: decide what you'd ask before revealing each one. Next, rate yourself on the Can-do tab.", cando: "Step 2 of 5. Check each statement you could genuinely demonstrate. Your level is the highest level where every statement is checked.", quiz: "Step 3 of 5. Pick an answer, then say how sure you are to lock it in. Retake any time; your best score is kept.", practice: "Step 4 of 5. Write your answer first, then get Claude's feedback or reveal the key points. These drills are the evidence for L3.", terms: "Step 5 of 5. These terms are already in your flashcard deck." };
   let h = `<div class="mod-head"><div class="row"><span class="tag">Domain ${d.code.slice(1)}</span><span class="eyebrow">Phase ${d.phase} · ${PHASES.find(p => p.id === d.phase).name}</span>${d.nist.map(n => `<span class="tag nist">NIST ${n}</span>`).join("")}</div>
   <h1>${esc(d.title)}</h1><div class="row">${d.roles.map(r => `<span class="chip">${ROLES[r]}</span>`).join("")}</div><p class="why">${esc(d.why)}</p></div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${tab === k ? "on" : ""}" data-act="mtab" data-d="${id}" data-v="${k}">${l}</button>`).join("")}</div><p class="muted" style="font-size:.88rem">${lvd && LV_HOWTO[tab] ? LV_HOWTO[tab] : howto[tab]}</p>`;
   if (tab === "learn") {
-    const steps = [["primer-" + id, "Primer", "the reading"]].concat(d.scene ? [["scene-" + id, "In practice", "a short scene"]] : []).concat([["kq-" + id, "Questions fluent people ask", "when to use which"]]);
+    const steps = [["primer-" + id, "Primer", "the reading"]].concat(d.scene ? [["scene-" + id, "In practice", "a short scene"]] : []).concat([["kq-" + id, "Questions fluent people ask", "test your instinct"]]);
     h += `<div class="onpage"><span class="eyebrow">On this page</span>${steps.map((st, i) => `<button class="onpage-step" data-act="jump" data-t="${st[0]}"><b>${i + 1}</b><span>${st[1]}<small>${st[2]}</small></span></button>`).join(`<span class="onpage-arrow">→</span>`)}</div>`;
     h += `<div class="panel" id="primer-${id}"><div class="eyebrow">Step 1 · Primer</div>${d.verified ? `<div class="note">${esc(d.verified)}</div>` : ""}${d.primer.map((s, si) => `<div class="sec" id="sec-${d.id}-${si}"><h2>${esc(s.h)}</h2><div class="prose">${s.body}</div></div>`).join("")}</div>
     ${sceneHTML(d)}<div class="panel" id="kq-${id}"><div class="eyebrow">Step ${steps.length} · Questions fluent people ask</div><h3 style="margin-top:2px">Questions fluent people ask</h3>${keyQsHTML(d)}</div>`;
@@ -1068,6 +1079,16 @@ document.addEventListener("click", async e => {
     lockAnswer(id, qi, v, el.dataset.v); render();
   }
   else if (a === "qmiss") { recordMiss(el.dataset.d, el.dataset.q, el.dataset.v); render(); if (el.dataset.v === "term") toast("Added to today's flashcards"); }
+  else if (a === "kq") {
+    const id = el.dataset.d, i = el.dataset.i, k = id + ":" + i;
+    if (kqOpen[k]) delete kqOpen[k]; else kqOpen[k] = true;
+    render(); kqFocus(`[data-act="kq"][data-d="${id}"][data-i="${i}"]`);
+  }
+  else if (a === "kqall") {
+    const id = el.dataset.d, qs = D[id].keyQs, all = qs.every((_, i) => kqOpen[id + ":" + i]);
+    qs.forEach((_, i) => { if (all) delete kqOpen[id + ":" + i]; else kqOpen[id + ":" + i] = true; });
+    render(); kqFocus(`[data-act="kqall"][data-d="${id}"]`);
+  }
   else if (a === "scstep") { const id = el.dataset.d; sceneMove(id, Number(el.dataset.v)); render(); sceneAfterRender(id); }
   else if (a === "scpick") { const id = el.dataset.d; scenePick[id] = Number(el.dataset.v); render(); sceneAfterRender(id); }
   else if (a === "scact") { sceneAct_(el.dataset.d, el.dataset.aid); }
