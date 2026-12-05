@@ -493,10 +493,7 @@ async function dataExport() {
   } else DATA.msg = "Download isn't available in this view. Use Copy below and paste it into a text file.";
   render();
 }
-async function startFresh() {
-  DATA.busy = true; render();
-  S = defaultState(); S.updated = Date.now();
-  CASES = { items: [], updated: Date.now() };
+function resetSessionUI() {
   for (const k in quizSel) delete quizSel[k];
   for (const k in quizAttempt) delete quizAttempt[k];
   for (const o of [quizPend, quizConf, quizMiss, sceneStep, scenePick, sceneAct]) for (const k in o) delete o[k];
@@ -504,12 +501,67 @@ async function startFresh() {
   syncQuizCards();
   for (const k in modTab) delete modTab[k];
   cardQueue = null; cardIdx = 0; cardFlip = false;
+  for (const k in kqOpen) delete kqOpen[k];
+}
+async function persistAll() {
   try { localStorage.setItem(KEY_STATE, JSON.stringify(S)); localStorage.setItem(KEY_CASES, JSON.stringify(CASES)); } catch (e) {}
   syncCaseCards();
   if (store.ref) { clearTimeout(store.timer); await flush(); }
   if (CB.ref) { clearTimeout(CB.timer); await cbFlush(); }
+}
+async function startFresh() {
+  DATA.busy = true; render();
+  S = defaultState(); S.updated = Date.now();
+  CASES = { items: [], updated: Date.now() };
+  resetSessionUI(); await persistAll();
   DATA.armed = false; DATA.busy = false; DATA.exportJSON = ""; DATA.msg = "Done. Everything is cleared and you're starting fresh.";
   render(); toast("Starting fresh");
+}
+// ---------- Restore from a backup (the file "Export my data" makes) ----------
+const RESTORE = { pending: null, armed: false, msg: "", paste: false };
+function parseBackup(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return { err: "That isn't a valid backup file. Choose the .json file that Export my data saved, or paste its full text." }; }
+  if (!o || typeof o !== "object") return { err: "That file doesn't contain a backup." };
+  let state = null, cases = null;
+  if (o.v2 && typeof o.v2 === "object") { state = o.v2.state; cases = o.v2.casebook; }
+  else if (Array.isArray(o.answers) && o.v === 2) state = o; // a bare state object
+  if (!state || typeof state !== "object" || !Array.isArray(state.answers)) {
+    return { err: o.v1 ? "This backup only holds progress from the earlier version of the app (before 30 Nov 2026), which used a different level scale, so it can't be restored here." : "No progress for this version of the app was found in that file." };
+  }
+  if (!cases || !Array.isArray(cases.items)) cases = { items: [] };
+  const doms = new Set(state.answers.map(a => a && a.dom).filter(x => D[x]));
+  return { state, cases, info: { exported: o.exported || null, updated: state.updated || 0, answers: state.answers.length, domains: doms.size, cando: Object.values(state.cando || {}).filter(Boolean).length, cases: cases.items.length, flags: (state.flags || []).length } };
+}
+function restoreLoad(text) {
+  const r = parseBackup(text || "");
+  if (r.err) { RESTORE.pending = null; RESTORE.msg = r.err; } else { RESTORE.pending = r; RESTORE.msg = ""; RESTORE.paste = false; }
+  RESTORE.armed = false; render();
+}
+async function restoreApply() {
+  const r = RESTORE.pending; if (!r) return;
+  DATA.busy = true; render();
+  S = hydrate(JSON.parse(JSON.stringify(r.state))); S.updated = Date.now();
+  CASES = JSON.parse(JSON.stringify(r.cases)); CASES.updated = Date.now();
+  resetSessionUI(); syncQuizCards(); backfillLightReview(); await persistAll();
+  DATA.busy = false; RESTORE.pending = null; RESTORE.armed = false;
+  RESTORE.msg = store.mode === "account" ? "Restored. Your progress is back and saved to your account." : "Restored. Your progress is back and saved in this browser.";
+  render(); toast("Backup restored");
+}
+function fmtWhen(x) { if (!x) return "unknown"; const d = new Date(x); return isNaN(d) ? "unknown" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); }
+function restorePanel() {
+  const r = RESTORE.pending, n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  let h = `<div class="panel" id="restore"><h2>Restore from a backup</h2><p class="muted">Load a file saved by Export my data to bring your progress back, on this device or a new one. It replaces what the app holds now, including your Field notes casebook.</p>`;
+  if (!r) {
+    h += `<div class="row"><input type="file" id="restore-file" accept=".json,application/json" data-act="restorefile" class="visually-hidden"><label class="btn primary" for="restore-file">Choose backup file…</label><button class="btn ghost" data-act="restorepaste">${RESTORE.paste ? "Hide paste box" : "Paste backup text instead"}</button></div>`;
+    if (RESTORE.paste) h += `<textarea id="restore-text" placeholder="Paste the full backup text here"></textarea><div class="row"><button class="btn" data-act="restoretext">Check backup</button></div>`;
+  } else {
+    const i = r.info;
+    h += `<div class="restore-sum"><b>Backup found</b><ul><li>Exported ${esc(fmtWhen(i.exported))}; last progress ${esc(fmtWhen(i.updated))}</li><li>${n(i.answers, "quiz answer")} across ${n(i.domains, "domain")}</li><li>${n(i.cando, "can-do check")}, ${n(i.cases, "casebook entry").replace("entrys", "entries")}, ${n(i.flags, "flag")}</li></ul></div>
+    <p class="muted">You have ${n(S.answers.length, "quiz answer")} in the app now. Restoring replaces them. Export first if you want to keep a copy of what's here.</p>
+    <div class="row">${RESTORE.armed ? `<button class="btn primary" data-act="restoreapply" ${DATA.busy ? "disabled" : ""}>Yes, replace with this backup</button>` : `<button class="btn primary" data-act="restoreapply">Restore this backup…</button>`}<button class="btn ghost" data-act="restorecancel">Cancel</button></div>`;
+  }
+  if (RESTORE.msg) h += `<p class="muted" role="status">${esc(RESTORE.msg)}</p>`;
+  return h + `</div>`;
 }
 function flagsPanel() {
   const fl = S.flags || [];
@@ -518,11 +570,12 @@ function flagsPanel() {
 }
 function viewData() {
   const n = S.answers.length;
-  let h = `<div class="page-head"><div class="eyebrow">Your data</div><h1>Back up or start fresh</h1><p>Your progress is private to you. Export a backup at any time, or clear everything to start over.</p></div>
+  let h = `<div class="page-head"><div class="eyebrow">Your data</div><h1>Back up, restore or start fresh</h1><p>Your progress is private to you. Export a backup at any time, restore one to bring your progress back, or clear everything to start over.</p></div>
   <div class="panel"><h2>Export my data</h2><p class="muted">Downloads one JSON file with everything the app holds for you: your progress and casebook from the previous version of the app, plus anything in this version (${n} quiz answer${n === 1 ? "" : "s"} logged so far).</p>
   <div class="row"><button class="btn primary" data-act="dataexport" ${DATA.busy ? "disabled" : ""}>${DATA.busy ? "Working…" : "Export my data"}</button>${DATA.exportJSON ? `<button class="btn" data-act="datacopy">Copy to clipboard</button>` : ""}</div>
   ${DATA.msg ? `<p class="muted">${esc(DATA.msg)}</p>` : ""}
   ${DATA.exportJSON ? `<textarea id="data-json" readonly style="min-height:140px;font-family:var(--mono, monospace);font-size:.78rem">${esc(DATA.exportJSON)}</textarea>` : ""}</div>
+  ${restorePanel()}
   <div class="panel"><h2>Start fresh</h2><p class="muted">Clears your baseline, can-do checks, quiz scores and answer log, practice and role-play results, flashcard progress, applied-track checklists and your Field notes casebook. This can't be undone, so export first if you want a copy.</p>
   <div class="row">${DATA.armed ? `<button class="btn primary" data-act="fresh" ${DATA.busy ? "disabled" : ""}>Yes, clear everything</button><button class="btn ghost" data-act="freshcancel">Cancel</button>` : `<button class="btn" data-act="fresh">Start fresh…</button>`}</div></div>`;
   h += flagsPanel();
@@ -1108,6 +1161,10 @@ document.addEventListener("click", async e => {
   else if (a === "datacopy") { try { await navigator.clipboard.writeText(DATA.exportJSON); toast("Copied"); } catch (e) { const t = $("#data-json"); if (t) { t.select(); toast("Selected: press Ctrl/⌘+C"); } } }
   else if (a === "fresh") { if (DATA.armed) await startFresh(); else { DATA.armed = true; render(); } }
   else if (a === "freshcancel") { DATA.armed = false; render(); }
+  else if (a === "restorepaste") { RESTORE.paste = !RESTORE.paste; RESTORE.msg = ""; render(); const t = $("#restore-text"); if (t) t.focus(); }
+  else if (a === "restoretext") { const t = $("#restore-text"); restoreLoad(t ? t.value : ""); }
+  else if (a === "restoreapply") { if (RESTORE.armed) await restoreApply(); else { RESTORE.armed = true; render(); } }
+  else if (a === "restorecancel") { RESTORE.pending = null; RESTORE.armed = false; RESTORE.msg = ""; render(); }
   else if (a === "reveal") { const k = el.dataset.k; S.practice[k] = Object.assign({}, S.practice[k], { revealed: !(S.practice[k] || {}).revealed }); save(); render(); }
   else if (a === "exgrade") {
     const d = D[el.dataset.d], key = d.id + ":explain", st = S.practice[key] || {};
@@ -1142,7 +1199,8 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
-  if (a === "cando") { S.cando[el.dataset.k] = el.checked; save(); render(); }
+  if (a === "restorefile") { const f = el.files && el.files[0]; if (!f) return; if (f.size > 20e6) { RESTORE.msg = "That file is too large to be a backup from this app."; render(); return; } f.text().then(restoreLoad, () => { RESTORE.msg = "That file couldn't be read. Try again, or paste its text instead."; render(); }); }
+  else if (a === "cando") { S.cando[el.dataset.k] = el.checked; save(); render(); }
   else if (a === "tk") { const n = el.dataset.n, w = Object.assign({}, S.applied.weeks[n]); w.t = Object.assign({}, w.t, { [el.dataset.i]: el.checked }); S.applied.weeks[n] = w; save(); render(); }
   else if (a === "wk") { const n = el.dataset.n; S.applied.weeks[n] = Object.assign({}, S.applied.weeks[n], { [el.dataset.f]: el.checked }); save(); render(); }
   else if (a === "stake") { const id = el.dataset.id; S.applied.stake[id] = Object.assign({}, S.applied.stake[id], { status: el.value }); save(); }
