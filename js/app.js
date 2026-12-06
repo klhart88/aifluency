@@ -298,9 +298,9 @@ async function flush() {
 }
 function setStatus(m) { store.mode = m; const el = $("#savestat"); if (el) el.innerHTML = statusHTML(); }
 function statusHTML() {
-  return store.mode === "account"
-    ? `<span><span class="dot ok"></span>Progress saved to your account</span>`
-    : `<span><span class="dot"></span>Progress saved in this browser</span>`;
+  if (store.mode === "account") return `<span><span class="dot ok"></span>Progress saved to your account</span>`;
+  if (store.mode === "signedout") return `<span><span class="dot"></span>Saved in this browser · <a href="#data">Sign in to sync</a></span>`;
+  return `<span><span class="dot"></span>Progress saved in this browser</span>`;
 }
 
 async function initCaps() {
@@ -571,6 +571,7 @@ function flagsPanel() {
 function viewData() {
   const n = S.answers.length;
   let h = `<div class="page-head"><div class="eyebrow">Your data</div><h1>Back up, restore or start fresh</h1><p>Your progress is private to you. Export a backup at any time, restore one to bring your progress back, or clear everything to start over.</p></div>
+  ${syncPanel()}
   <div class="panel"><h2>Export my data</h2><p class="muted">Downloads one JSON file with everything the app holds for you: your progress and casebook from the previous version of the app, plus anything in this version (${n} quiz answer${n === 1 ? "" : "s"} logged so far).</p>
   <div class="row"><button class="btn primary" data-act="dataexport" ${DATA.busy ? "disabled" : ""}>${DATA.busy ? "Working…" : "Export my data"}</button>${DATA.exportJSON ? `<button class="btn" data-act="datacopy">Copy to clipboard</button>` : ""}</div>
   ${DATA.msg ? `<p class="muted">${esc(DATA.msg)}</p>` : ""}
@@ -1108,7 +1109,7 @@ function render() {
   else if (r === "data") html = viewData();
   else if (r.startsWith("m-")) html = viewModule(r.slice(2));
   else html = viewHome();
-  $("#main").innerHTML = `<div class="wrap">${html}</div>`;
+  $("#main").innerHTML = `<div class="wrap">${syncBanner()}${html}</div>`;
   if (r !== lastRoute) { window.scrollTo(0, 0); lastRoute = r; }
 }
 window.addEventListener("hashchange", () => { if (route() === "cards") { cardQueue = null; cardIdx = 0; cardFlip = false; } render(); });
@@ -1235,3 +1236,4 @@ syncCaseCards();
 backfillLightReview();
 render();
 initCaps();
+SYNC.init();

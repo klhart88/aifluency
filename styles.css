@@ -382,3 +382,12 @@ details[open]{padding-bottom:12px}
 .visually-hidden:focus-visible + label{outline:2px solid var(--l3);outline-offset:2px}
 .restore-sum{background:var(--sunk);border-radius:6px;padding:10px 14px;font-size:.9rem}
 .restore-sum ul{margin:6px 0 0;padding-left:18px}
+
+/* Sign in and sync (self-hosted copies with Supabase) */
+.sync-form{flex-wrap:wrap}
+.sync-form input{flex:1 1 220px;width:auto;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--ink)}
+.sync-err{color:var(--base);font-size:.9rem;margin:0}
+.sync-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.sync-choice>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:var(--sunk);border-radius:6px;padding:12px 14px}
+.sync-choice .muted{font-size:.86rem}
+.sync-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:.92rem}
