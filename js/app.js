@@ -490,6 +490,10 @@ async function dataExport() {
   if (dl) {
     try { await dl.save({ filename, data: DATA.exportJSON }); DATA.msg = "Saved: " + filename; }
     catch (e) { DATA.msg = e && e.code === "declined" ? "Download cancelled. You can still use Copy below and paste it into a text file." : e && e.code === "rate_limited" ? "A save prompt is already open. Try again in a moment." : "Download isn't available here. Use Copy below and paste it into a text file."; }
+  } else if (!(window.claude && window.claude.use)) {
+    // Self-hosted copy: a normal browser download.
+    try { const url = URL.createObjectURL(new Blob([DATA.exportJSON], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); DATA.msg = "Downloaded: " + filename + " (check your Downloads folder)."; }
+    catch (e) { DATA.msg = "Download didn't start. Use Copy below and paste it into a text file."; }
   } else DATA.msg = "Download isn't available in this view. Use Copy below and paste it into a text file.";
   render();
 }

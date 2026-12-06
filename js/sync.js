@@ -66,7 +66,7 @@ async function syncFetch() {
 }
 async function syncAttach(user) {
   if (SYNC.user && SYNC.user.id === user.id) return;
-  SYNC.user = user; SYNC.err = ""; SYNC.msg = ""; SYNC.step = "email";
+  SYNC.user = user; SYNC.err = ""; SYNC.msg = ""; SYNC.step = "email"; SYNC.pwErr = ""; SYNC.pwMsg = ""; SYNC.pwOpen = false;
   let remote;
   try { remote = await syncFetch(); }
   catch (e) { SYNC.err = syncErrText(e); setStatus("local"); render(); return; }
@@ -126,6 +126,11 @@ window.addEventListener("online", () => { if (SYNC.user) { flush(); cbFlush(); s
 
 function syncErrText(e) {
   const m = (e && (e.message || e.msg || e.error_description)) || String(e || "");
+  if (/invalid login credentials/i.test(m)) return "Email or password is wrong. If you haven't set a password yet, or forgot it, use \"Email me a sign-in link\" below, then set a password once you're signed in.";
+  if (/email not confirmed/i.test(m)) return "This email address hasn't been confirmed yet. Use \"Email me a sign-in link\" below to confirm it and sign in.";
+  if (/password.*(at least|short|weak|characters)|weak.?password/i.test(m)) return "Supabase didn't accept that password: " + m;
+  if (/same.*password|different from the old/i.test(m)) return "That's already your password. Choose a different one, or leave it as is.";
+  if (/reauthenticat/i.test(m)) return "For safety, Supabase needs a fresh sign-in before changing the password. Sign out, sign in again with an emailed link, then set the password.";
   if (/rate limit|too many|security purposes/i.test(m)) return "Supabase limits how many sign-in emails it sends (a few an hour on the free plan). Use the newest link you already have, or try again later.";
   if (/expired|invalid.*(otp|token)|token.*(invalid|expired)/i.test(m)) return "That sign-in link has expired or was already used. Send yourself a new one below.";
   if (/signups? not allowed|not allowed for otp/i.test(m)) return "New sign-ups are turned off for this app. Use the email address that already has an account.";
@@ -142,6 +147,28 @@ async function syncSendLink(email) {
   const { error } = await SYNC.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
   SYNC.busy = false;
   if (error) SYNC.err = syncErrText(error); else SYNC.step = "sent";
+  render();
+}
+async function syncPasswordSignIn(email, password) {
+  email = (email || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { SYNC.err = "Enter a valid email address."; render(); return; }
+  if (!password) { SYNC.err = "Enter your password, or use \"Email me a sign-in link\" if you don't have one yet."; render(); return; }
+  SYNC.busy = true; SYNC.err = ""; SYNC.msg = ""; SYNC.email = email; render();
+  const { data, error } = await SYNC.client.auth.signInWithPassword({ email, password });
+  SYNC.busy = false;
+  if (error) { SYNC.err = syncErrText(error); render(); return; }
+  if (data && data.user) await syncAttach(data.user);
+  if (SYNC.user && !SYNC.conflict) toast("Signed in. Sync is on.");
+  render();
+}
+async function syncSetPassword(pw, pw2) {
+  if ((pw || "").length < 8) { SYNC.pwErr = "Use at least 8 characters."; render(); return; }
+  if (pw !== pw2) { SYNC.pwErr = "The two passwords don't match."; render(); return; }
+  SYNC.busy = true; SYNC.pwErr = ""; SYNC.pwMsg = ""; render();
+  const { data, error } = await SYNC.client.auth.updateUser({ password: pw, data: { has_password: true } });
+  SYNC.busy = false;
+  if (error) SYNC.pwErr = syncErrText(error);
+  else { if (data && data.user) SYNC.user = data.user; SYNC.pwOpen = false; SYNC.pwMsg = "Password saved. On other devices, sign in with " + (SYNC.user.email || "your email") + " and this password."; }
   render();
 }
 async function syncSignOut(clear) {
@@ -164,6 +191,16 @@ function syncBanner() {
   if (!SYNC.conflict || route() === "data") return "";
   return `<div class="sync-banner" role="status"><span>Signed in. Choose which progress to keep before syncing.</span><a class="btn sm primary" href="#data">Choose</a></div>`;
 }
+function syncPasswordBlock(dis) {
+  const has = !!(SYNC.user && SYNC.user.user_metadata && SYNC.user.user_metadata.has_password);
+  const msgs = (SYNC.pwErr ? `<p class="sync-err" role="alert">${esc(SYNC.pwErr)}</p>` : "") + (SYNC.pwMsg ? `<p class="muted" role="status">${esc(SYNC.pwMsg)}</p>` : "");
+  const form = `<form class="sync-pw" data-form="syncsetpw"><input type="email" autocomplete="username" value="${esc(SYNC.user.email || "")}" hidden readonly>
+    <input type="password" id="sync-newpw" autocomplete="new-password" placeholder="New password (8+ characters)" aria-label="New password">
+    <input type="password" id="sync-newpw2" autocomplete="new-password" placeholder="Type it again" aria-label="Confirm new password">
+    <div class="row"><button class="btn primary" ${dis}>${SYNC.busy ? "Saving…" : "Save password"}</button>${has ? `<button type="button" class="btn ghost" data-act="syncpwcancel">Cancel</button>` : ""}</div></form>`;
+  if (has && !SYNC.pwOpen) return `<div class="sync-pwbox"><p><b>Password:</b> set. On other devices, sign in with your email and password. <a href="#" data-act="syncpwopen">Change password</a></p>${msgs}</div>`;
+  return `<div class="sync-pwbox"><p><b>${has ? "Change your password" : "Set a password"}</b>${has ? "" : `: then you can sign in on other devices with your email and password, with no email to wait for.`}</p>${form}${msgs}</div>`;
+}
 function syncPanel() {
   if (window.claude && window.claude.use) return "";       // claude.ai version: account sync is automatic
   const head = `<div class="panel" id="sync"><h2>Sign in and sync</h2>`;
@@ -178,17 +215,20 @@ function syncPanel() {
     <p class="muted">Not sure? Export my data first (below) to keep a copy of this browser's progress. Or <a href="#" data-act="syncout">sign out</a> without changing anything.</p>${note}</div>`;
   }
   if (SYNC.user) {
-    return head + `<p><span class="dot ok"></span> Signed in as <b>${esc(SYNC.user.email || "")}</b>. Your progress and casebook sync to your account, so sign in with the same email on any device to pick up where you left off.</p>
+    return head + `<p><span class="dot ok"></span> Signed in as <b>${esc(SYNC.user.email || "")}</b>. Your progress and casebook sync to your account, so sign in with the same account on any device to pick up where you left off.</p>
     <p class="muted">Last synced ${SYNC.lastSync ? esc(fmtWhen(SYNC.lastSync)) : "just now"}. Changes save automatically; coming back to this tab checks for changes made elsewhere.</p>
-    <div class="row"><button class="btn" data-act="syncnow" ${dis}>Sync now</button><button class="btn ghost" data-act="syncout" ${dis}>Sign out</button><button class="btn ghost" data-act="syncoutclear" ${dis}>Sign out and clear this browser</button></div>${note}</div>`;
+    <div class="row"><button class="btn" data-act="syncnow" ${dis}>Sync now</button><button class="btn ghost" data-act="syncout" ${dis}>Sign out</button><button class="btn ghost" data-act="syncoutclear" ${dis}>Sign out and clear this browser</button></div>${note}${syncPasswordBlock(dis)}</div>`;
   }
   if (SYNC.step === "sent") {
     return head + `<p><b>Check your email.</b> We sent a sign-in link to <b>${esc(SYNC.email)}</b>. Click <b>Sign in</b> in that email and this app opens, signed in. The link works once and expires after about an hour.</p>
     <p class="muted">Open the link on the device you want to sign in on. It can take a minute to arrive; check spam if you don't see it.</p>
     <div class="row"><button class="btn ghost sm" data-act="syncresend" ${dis}>Send a new link</button><button class="btn ghost sm" data-act="syncback" ${dis}>Use a different email</button></div>${note}</div>`;
   }
-  return head + `<p class="muted">The app works without signing in, saving your progress in this browser. Sign in to also save it to your account and use it on any device. No password: we email you a sign-in link.</p>
-  <form class="row sync-form" data-form="syncemail"><input type="email" id="sync-email" autocomplete="email" placeholder="you@example.com" aria-label="Email address" value="${esc(SYNC.email)}"><button class="btn primary" ${dis}>${SYNC.busy ? "Sending…" : "Email me a sign-in link"}</button></form>${note}</div>`;
+  return head + `<p class="muted">The app works without signing in, saving your progress in this browser. Sign in to also save it to your account and use it on any device.</p>
+  <form class="sync-pw" data-form="syncpw"><input type="email" id="sync-email" autocomplete="username" placeholder="Email" aria-label="Email address" value="${esc(SYNC.email)}">
+  <input type="password" id="sync-pw" autocomplete="current-password" placeholder="Password" aria-label="Password">
+  <div class="row"><button class="btn primary" ${dis}>${SYNC.busy ? "Signing in…" : "Sign in"}</button></div></form>
+  <p class="muted sync-alt">No password yet, or forgot it? <button type="button" class="btn ghost sm" data-act="synclink" ${dis}>Email me a sign-in link</button> Then set a password once you're signed in.</p>${note}</div>`;
 }
 document.addEventListener("input", e => {
   if (e.target.id === "sync-email") SYNC.email = e.target.value;
@@ -196,7 +236,9 @@ document.addEventListener("input", e => {
 document.addEventListener("submit", e => {
   const f = e.target.closest && e.target.closest("[data-form]"); if (!f) return;
   e.preventDefault();
-  if (f.dataset.form === "syncemail") syncSendLink((document.getElementById("sync-email") || {}).value);
+  const v = id => (document.getElementById(id) || {}).value || "";
+  if (f.dataset.form === "syncpw") syncPasswordSignIn(v("sync-email"), v("sync-pw"));
+  else if (f.dataset.form === "syncsetpw") syncSetPassword(v("sync-newpw"), v("sync-newpw2"));
 });
 document.addEventListener("click", e => {
   const el = e.target.closest && e.target.closest("[data-act]"); if (!el) return;
@@ -208,5 +250,8 @@ document.addEventListener("click", e => {
   else if (a === "syncoutclear") { if (el.dataset.armed) syncSignOut(true); else { el.dataset.armed = "1"; el.textContent = "Yes, sign out and clear"; el.classList.add("primary"); } }
   else if (a === "syncnow") { SYNC.busy = true; render(); Promise.all([flush(), cbFlush()]).then(syncPull).finally(() => { SYNC.busy = false; SYNC.msg = "Synced."; render(); }); }
   else if (a === "syncresend") syncSendLink(SYNC.email);
+  else if (a === "synclink") syncSendLink((document.getElementById("sync-email") || {}).value || SYNC.email);
+  else if (a === "syncpwopen") { SYNC.pwOpen = true; SYNC.pwMsg = ""; SYNC.pwErr = ""; render(); const f = document.getElementById("sync-newpw"); if (f) f.focus(); }
+  else if (a === "syncpwcancel") { SYNC.pwOpen = false; SYNC.pwErr = ""; render(); }
   else if (a === "syncback") { SYNC.step = "email"; SYNC.err = ""; SYNC.msg = ""; render(); }
 });

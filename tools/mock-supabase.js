@@ -19,6 +19,15 @@ window.supabase = { createClient(url, key, opts) {
       async getSession() { const err = await init; return { data: { session: session() }, error: err }; },
       onAuthStateChange(f) { listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; },
       async signInWithOtp({ email, options }) { const r = await window.__sb("otp", { email, redirect: options && options.emailRedirectTo }); return { data: {}, error: r.error ? { message: r.error } : null }; },
+      async signInWithPassword({ email, password }) {
+        const r = await window.__sb("pwlogin", { email, password }); if (r.error) return { data: {}, error: { message: r.error } };
+        const s = { user: r.user, access_token: "t" }; localStorage.setItem(LS, JSON.stringify(s)); emit("SIGNED_IN", s); return { data: { user: r.user, session: s }, error: null };
+      },
+      async updateUser({ password, data }) {
+        const se = session(); if (!se) return { data: {}, error: { message: "Auth session missing!" } };
+        const r = await window.__sb("setpw", { uid: se.user.id, password, data }); if (r.error) return { data: {}, error: { message: r.error } };
+        se.user = r.user; localStorage.setItem(LS, JSON.stringify(se)); return { data: { user: r.user }, error: null };
+      },
       async signOut() { localStorage.removeItem(LS); emit("SIGNED_OUT", null); return { error: null }; }
     },
     from(table) { const uid = () => (session() || {}).user && session().user.id; return {

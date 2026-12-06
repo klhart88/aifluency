@@ -4,10 +4,11 @@ This connects your self-hosted AI Fluency Trainer at **https://aifluency.smartiq
 
 **How it behaves:**
 - **Before you sign in:** the app works as soon as the page opens. Your progress is saved in that browser only.
-- **Signing in:** turns on syncing to your account. You enter your email, Supabase emails you a **Sign in** link, and clicking it opens the app, signed in.
-- **After that:** sign in the same way on any other device and your progress follows you.
+- **Signing in:** turns on syncing to your account. The first time, Supabase emails you a **Sign in** link. Once you're signed in, you set a password.
+- **After that:** on any other device, sign in with your **email and password**, with no email to wait for, and your progress follows you.
+- **Forgot your password?** Use **Email me a sign-in link**, then set a new password.
 
-There's no password and no email setup: Supabase's standard sign-in email is used as is.
+No email setup is needed: Supabase's standard sign-in email is used as is.
 
 Do the steps in order. After each one, run its **Check** before moving on.
 
@@ -84,12 +85,13 @@ This key is meant to be public and is safe in the app's code: the privacy rules 
 
 Do this in the browser that has your current progress, so it's copied into your account.
 
-1. On **Your data**, enter your email and click **Email me a sign-in link**.
+1. On **Your data**, enter your email and click **Email me a sign-in link**. It sits under the password box, next to "No password yet, or forgot it?".
 2. Open the email from Supabase. The first one may be titled "Confirm your signup"; later ones "Your sign-in link". Click **Sign in**.
 3. The app opens on **Your data**, signed in.
+4. Under **Set a password**, type a password of 8+ characters twice and click **Save password**. Let your browser or password manager save it if it offers.
 
 **Check:**
-- ✅ The box says **Signed in as** your email, and the footer says **Progress saved to your account**.
+- ✅ The box says **Signed in as** your email and **Password: set**, and the footer says **Progress saved to your account**.
 - ✅ In Supabase, **Authentication** → **Users** lists your email.
 - ✅ In **Table Editor** → **trainer_progress**, there's one row. It appears after your first saved change if this browser had no progress yet.
 
@@ -98,7 +100,7 @@ Do this in the browser that has your current progress, so it's copied into your 
 ## Step 6: Sign in on a second device
 
 1. On your phone or another computer, open https://aifluency.smartiqrealty.com → **Your data**.
-2. Send yourself a link and open the email **on that device**.
+2. Enter your email and password and click **Sign in**.
 
 **Check:**
 - ✅ Your progress appears there.
@@ -120,7 +122,7 @@ Your own account keeps working, and nobody else can create accounts on your proj
 
 ## Good to know
 
-- **Email limits:** Supabase's free built-in email sends only a few sign-in emails an hour. Use the newest link you've received rather than asking for many. Links work once and expire after about an hour.
+- **Email limits:** Supabase's free built-in email sends only a few sign-in emails an hour, which is why the password matters. Emailed links work once and expire after about an hour.
 - **Free plan pauses:** free projects can pause after about a week with no activity. If sign-in stops working after a break, open the project in Supabase and click **Restore**. Your data is kept.
 - **Claude features:** explain-back grading, role-plays and the casebook sensitivity check need Claude, so they only work in the claude.ai version.
 - **Signing out:** **Sign out** keeps a copy of your progress in that browser. **Sign out and clear this browser** removes it from that browser; use it on shared computers. Your account copy is never touched by signing out.

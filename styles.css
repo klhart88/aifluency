@@ -391,3 +391,8 @@ details[open]{padding-bottom:12px}
 .sync-choice>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:var(--sunk);border-radius:6px;padding:12px 14px}
 .sync-choice .muted{font-size:.86rem}
 .sync-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:.92rem}
+.sync-pw{display:flex;flex-direction:column;gap:8px;max-width:380px}
+.sync-pw input{font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--ink);width:100%}
+.sync-alt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:.9rem;margin:0}
+.sync-pwbox{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.sync-pwbox p{margin:0}

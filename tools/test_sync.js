@@ -3,9 +3,12 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const fs = require('fs'), http = require('http'), path = require('path');
 const root = process.argv[2] || path.join(__dirname, '..');
 const server = { users: {}, rows: {}, links: {}, sent: 0 };
+const pub = u => ({ id: u.id, email: u.email, user_metadata: u.user_metadata || {} });
 function sb(op, p) {
   if (op === 'otp') { server.sent++; server.users[p.email] = server.users[p.email] || { id: 'u-' + Object.keys(server.users).length, email: p.email }; const t = 'tok' + server.sent; server.links[p.email] = { url: p.redirect + '#access_token=' + t + '&expires_in=3600&refresh_token=r&token_type=bearer&type=magiclink', t }; server.tokens = Object.assign(server.tokens || {}, { [t]: p.email }); return {}; }
-  if (op === 'link') { const e = (server.tokens || {})[p.token]; if (!e) return { error: 'Email link is invalid or has expired' }; delete server.tokens[p.token]; return { user: server.users[e] }; }
+  if (op === 'pwlogin') { const u = server.users[p.email]; return u && u.password && u.password === p.password ? { user: pub(u) } : { error: 'Invalid login credentials' }; }
+  if (op === 'setpw') { const u = Object.values(server.users).find(x => x.id === p.uid); if (p.password.length < 6) return { error: 'Password should be at least 6 characters.' }; u.password = p.password; u.user_metadata = Object.assign({}, u.user_metadata, p.data); return { user: pub(u) }; }
+  if (op === 'link') { const e = (server.tokens || {})[p.token]; if (!e) return { error: 'Email link is invalid or has expired' }; delete server.tokens[p.token]; return { user: pub(server.users[e]) }; }
   if (p.table !== 'trainer_progress') return { error: 'relation does not exist' };
   if (!p.uid) return { error: 'not signed in' };
   if (op === 'select') return { data: server.rows[p.uid] ? JSON.parse(JSON.stringify(server.rows[p.uid])) : null };
@@ -41,7 +44,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
     await p.evaluate(() => { location.hash = '#data'; }); await p.waitForTimeout(150);
   };
   const signIn = async (p, email, openOn) => {
-    await p.fill('#sync-email', email); await p.click('[data-form="syncemail"] button'); await p.waitForTimeout(200);
+    await p.fill('#sync-email', email); await p.click('[data-act="synclink"]'); await p.waitForTimeout(200);
     const L = server.links[email]; await (openOn || p).goto('about:blank'); await (openOn || p).goto(L.url); await (openOn || p).waitForTimeout(600); return L.url;
   };
   const n = p => p.evaluate(() => S.answers.length);
@@ -60,7 +63,9 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   const A = await device('A');
   ok((await foot(A)).includes('Sign in to sync'), 'footer invites sign-in');
   await answer(A, [0, 1, 2]);
-  await A.fill('#sync-email', 'kelvin@example.com'); await A.click('[data-form="syncemail"] button'); await A.waitForTimeout(200);
+  await A.fill('#sync-email', 'kelvin@example.com'); await A.fill('#sync-pw', 'nope-nope'); await A.click('[data-form="syncpw"] button'); await A.waitForTimeout(250);
+  ok((await p_text(A, '#sync')).includes('Email or password is wrong'), 'password sign-in before a password exists explains what to do');
+  await A.click('[data-act="synclink"]'); await A.waitForTimeout(200);
   ok((await p_text(A, '#sync')).includes('Check your email'), 'link-sent message shown');
   ok(server.links['kelvin@example.com'].url.startsWith('http://localhost:8765/index.html#access_token='), 'link returns to the app address');
   await A.screenshot({ path: '/tmp/sync-sent.png' });
@@ -69,6 +74,20 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   ok((await p_text(A, '#sync')).includes('Signed in as'), 'signed in from the emailed link'); ok((await foot(A)).includes('saved to your account'), 'footer: account');
   ok(await A.evaluate(() => location.hash) === '#data' && !(await A.evaluate(() => location.href)).includes('access_token'), 'lands on Your data with the token removed from the address');
   ok(remoteN('u-0') === 3, 'local progress pushed to empty account (3)');
+  console.log('-- set a password while signed in');
+  ok((await p_text(A, '#sync')).includes('Set a password'), 'signed-in panel invites setting a password');
+  await A.fill('#sync-newpw', 'short'); await A.fill('#sync-newpw2', 'short'); await A.click('[data-form="syncsetpw"] button'); await A.waitForTimeout(150);
+  ok((await p_text(A, '#sync')).includes('at least 8 characters'), 'short password refused');
+  await A.fill('#sync-newpw', 'Correct-horse-9'); await A.fill('#sync-newpw2', 'Correct-horse-8'); await A.click('[data-form="syncsetpw"] button'); await A.waitForTimeout(150);
+  ok((await p_text(A, '#sync')).includes("don't match"), 'mismatched passwords refused');
+  await A.fill('#sync-newpw', 'Correct-horse-9'); await A.fill('#sync-newpw2', 'Correct-horse-9'); await A.click('[data-form="syncsetpw"] button'); await A.waitForTimeout(300);
+  ok((await p_text(A, '#sync')).includes('Password saved') && (await p_text(A, '#sync')).includes('Password: set'), 'password saved and shown as set');
+  await A.screenshot({ path: '/tmp/sync-pw-set.png' });
+  console.log('-- another device signs in with email and password (no email sent)');
+  const sentBefore = server.sent, G = await device('G', { vw: 390 });
+  await G.fill('#sync-email', 'kelvin@example.com'); await G.fill('#sync-pw', 'Correct-horse-9'); await G.screenshot({ path: '/tmp/sync-pw-form.png' }); await G.click('[data-form="syncpw"] button'); await G.waitForTimeout(500);
+  ok((await p_text(G, '#sync')).includes('Signed in as') && await n(G) === 3 && server.sent === sentBefore, 'password sign-in works, progress arrives, no email sent');
+  await G.reload(); await G.waitForTimeout(500); ok((await foot(G)).includes('saved to your account'), 'password session survives reload');
 
   console.log('-- device B: fresh browser signs in, picks up progress');
   const B = await device('B', { vw: 390 });
@@ -128,7 +147,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   await signIn(B, 'kelvin@example.com'); ok(await n(B) === 2, 'signing back in restores from account');
   await A.screenshot({ path: '/tmp/sync-signedin.png' });
 
-  for (const p of [A, B, D1, E, F, Q]) ok(!p.errs.length, `device ${p.name}: no errors ${p.errs.join('; ')}`);
+  for (const p of [A, B, D1, E, F, Q, G]) ok(!p.errs.length, `device ${p.name}: no errors ${p.errs.join('; ')}`);
   console.log('emails sent:', server.sent);
   await b.close(); httpd.close(); console.log(fail ? 'FAILURES ' + fail : 'ALL PASS'); process.exitCode = fail ? 1 : 0;
 })();
