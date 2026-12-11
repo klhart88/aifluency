@@ -661,6 +661,7 @@ function renderSide(route) {
   const nav = [["guide", "Start here"], ["home", "Dashboard"], ["assess", "Baseline"], ["path", "Curriculum"], ["practice", "Practice studio"], ["casebook", "Field notes"], ["cards", "Flashcards", due], ["applied", "Applied track"], ["glossary", "Glossary"], ["data", "Your data"]];
   let h = `<div class="brand"><b>AI Fluency Trainer</b><span>Enterprise AI · Cyber · Audit/Risk</span></div><nav class="nav">`;
   for (const [id, label, c] of nav) h += `<a href="#${id}" class="${route === id ? "on" : ""}"><span>${label}</span>${c ? `<span class="count">${c}</span>` : ""}</a>`;
+  h += `<a href="advisor.html" title="Quick Response Advisor: ask a question, get a short answer to say aloud"><span>Advisor</span><span class="count">\u2197</span></a>`;
   h += `</nav><div class="eyebrow">Domains</div><div class="side-doms">`;
   for (const d of DOMAINS) {
     const lv = level(d.id);
