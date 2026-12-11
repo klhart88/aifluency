@@ -1,0 +1,87 @@
+/* AI Fluency Advisor: a stand-alone page (it does not load the trainer's styles.css).
+   Base styles ported from the AI Risk app, recoloured to the AI Fluency palette. */
+:root {
+  --bg: #F3F5F8; --card: #FFFFFF; --ink: #131C2A; --muted: #5B6778; --line: #D9DFE7;
+  --navy: #1D4B7A; --accent: #B4441C; --accent-soft: #F7E4DB; --hl: #DCE7F2; --hl-ink: #0E2A47;
+  --bad: #B23A3A; --ok: #2C7A4B;
+  --radius: 12px; --shadow: 0 1px 2px rgba(19, 28, 42, .06), 0 2px 8px rgba(19, 28, 42, .05);
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E131A; --card: #151C26; --ink: #E5EAF1; --muted: #A2ADBC; --line: #283343;
+    --navy: #12304F; --accent: #F08A5D; --accent-soft: #3A2219; --hl: #22364C; --hl-ink: #E5EAF1;
+    --bad: #EE8080; --ok: #6CC891; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+a { color: var(--accent); }
+h2 { font-size: 1.2rem; margin: 0 0 .5em; }
+p { margin: .4em 0 .8em; }
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(10px + var(--safe-t)) 16px 10px; background: var(--navy); color: #fff; }
+.brand { color: #fff; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+.mark { width: 22px; height: 22px; border-radius: 6px; background: url("icons/advisor.svg") center / cover; display: inline-block; }
+main { max-width: 760px; margin: 0 auto; padding: 18px 16px 48px; }
+.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 0 0 14px; box-shadow: var(--shadow); color: inherit; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.row.gap { justify-content: flex-start; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+.center { text-align: center; }
+.notice { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: .92rem; font-weight: 600; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; min-height: 38px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.small { font-size: .85rem; padding: 6px 12px; min-height: 34px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+input, textarea, select { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin: 0 0 10px; }
+textarea { resize: vertical; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.lbl { display: block; font-size: .85rem; font-weight: 600; margin: 6px 0 4px; }
+details { margin: 8px 0; }
+details > summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+details.card > summary { color: var(--ink); }
+
+/* Quick Response Advisor: one quiet screen, works one-handed on a phone. */
+body.qra main { max-width: 640px; padding-bottom: calc(32px + var(--safe-b)); }
+.qra-tabs { display: flex; gap: 4px; }
+.qra-tabs button { font: inherit; font-size: .85rem; color: #fff; background: transparent; border: 0; padding: 6px 10px; border-radius: 8px; cursor: pointer; opacity: .75; }
+.qra-tabs button.active { background: rgba(255, 255, 255, .16); opacity: 1; font-weight: 600; }
+
+.qra-q textarea { font-size: 17px; min-height: 84px; }
+.qra-controls { display: flex; gap: 10px; align-items: center; }
+.qra-controls .btn { min-height: 48px; }
+.qra-rec {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 56px; border-radius: 14px; border: 0; cursor: pointer;
+  font: inherit; font-size: 1.05rem; font-weight: 700; color: #fff; background: var(--navy);
+}
+.qra-rec span { width: 14px; height: 14px; border-radius: 50%; background: #e57a6a; }
+.qra-rec.on { background: var(--bad); }
+.qra-rec.on span { background: #fff; border-radius: 3px; animation: qra-pulse 1.2s ease-in-out infinite; }
+@keyframes qra-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .qra-rec.on span { animation: none; } }
+.qra-status { margin: 10px 0 2px; font-size: .88rem; color: var(--muted); min-height: 1.3em; }
+.qra-note { margin: 0 0 12px; font-size: .78rem; color: var(--muted); }
+.qra-error { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; font-size: .92rem; }
+.qra-answer { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.qra-answer.empty { display: none; }
+#qra-answer-text { font-size: 1.12rem; line-height: 1.55; white-space: pre-wrap; min-height: 1.5em; }
+.qra-asked { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+.qra-chip { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600; color: var(--accent); background: var(--accent-soft); vertical-align: 1px; }
+.qra-earlier { margin-top: 14px; }
+.qra-earlier summary { cursor: pointer; font-size: .88rem; color: var(--muted); padding: 4px 0; }
+.qra-turn { border-left: 2px solid var(--line); padding: 2px 0 2px 12px; margin: 10px 0; }
+.qra-turn-q { margin: 0 0 4px; font-weight: 600; font-size: .92rem; }
+.qra-turn-a { margin: 0; font-size: .95rem; line-height: 1.5; white-space: pre-wrap; }
+.qra-key { background: color-mix(in srgb, var(--hl) 100%, transparent); color: var(--hl-ink); font-weight: 600; padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.qra-sup { color: var(--muted); }
+.qra-label { margin: 12px 0 0; font-size: .74rem; color: var(--muted); }
+
+.qra-item summary { display: flex; flex-direction: column; gap: 2px; color: var(--ink); font-weight: 400; list-style: none; }
+.qra-item summary::-webkit-details-marker { display: none; }
+.qra-item-q { font-weight: 600; }
+.qra-tags select { flex: 1; min-width: 140px; margin: 0; }
+.qra-item .row { margin-top: 8px; }
